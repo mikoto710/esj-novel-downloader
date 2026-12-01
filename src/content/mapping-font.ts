@@ -217,16 +217,12 @@ function findMappedSection(
         }
         const section = element as HTMLElement;
         const family = getFirstFontFamily(section.style.fontFamily);
-        return (
-            isMappedFamily(family, mediaType) &&
-            (mediaType === "font/woff2" || section.matches('.notranslate[translate="no"]')) &&
-            Boolean(section.textContent?.trim())
-        );
+        return isMappedFamily(family, mediaType) && Boolean(section.textContent?.trim());
     });
 }
 
 /**
- * 在完整页面中取出新版正文字体，移除批量响应中的字体占位图片
+ * 在完整页面中取出 EncryptedFont 正文字体，移除批量响应中的字体占位图片
  */
 export function extractEncryptedFontUrl(body: HTMLElement, pageHtml: string): string | undefined {
     if (!pageHtml.includes(ENCRYPTED_FONT_FAMILY)) {
@@ -237,8 +233,24 @@ export function extractEncryptedFontUrl(body: HTMLElement, pageHtml: string): st
         return undefined;
     }
     const carriers = body.querySelectorAll<HTMLImageElement>(":scope > p > img.decrypt_hack[onerror]");
-    // 空串表示正文确实依赖该字体，但缺少唯一来源，交由现有的字体失败流程处理
-    if (sections.length !== 1 || carriers.length > 1) {
+    // 阅读页已将声明移到 head，批量响应中则只读取占位属性内的 CSS 字面量
+    const styles = carriers.length
+        ? Array.from(carriers, (carrier) => carrier.getAttribute("onerror") || "")
+        : Array.from(body.ownerDocument.head.querySelectorAll("style"), (style) => style.textContent || "");
+    const urls = new Set(
+        styles
+            .flatMap(getFontFaceBlocks)
+            .filter((block) => getCssFontFamily(block) === ENCRYPTED_FONT_FAMILY)
+            .map(getCssFontDataUrl)
+    );
+    // 旧章没有防翻译标记，需要同名字体的内嵌来源佐证正文绑定
+    if (
+        !sections.some((section) => section.matches('.notranslate[translate="no"]')) &&
+        !Array.from(urls).some(Boolean)
+    ) {
+        return undefined;
+    }
+    if (sections.length !== 1 || carriers.length > 1 || urls.size !== 1) {
         return "";
     }
     const section = sections[0];
@@ -246,20 +258,8 @@ export function extractEncryptedFontUrl(body: HTMLElement, pageHtml: string): st
     if (lang) {
         section.lang = lang;
     }
-
-    // 阅读页已将声明移到 head，批量响应中则只读取占位属性内的 CSS 字面量
-    const carrier = carriers[0];
-    const styles = carrier
-        ? [carrier.getAttribute("onerror") || ""]
-        : Array.from(body.ownerDocument.head.querySelectorAll("style"), (style) => style.textContent || "");
-    carrier?.remove();
-    const urls = new Set(
-        styles
-            .flatMap(getFontFaceBlocks)
-            .filter((block) => getCssFontFamily(block) === ENCRYPTED_FONT_FAMILY)
-            .map(getCssFontDataUrl)
-    );
-    return urls.size === 1 ? Array.from(urls)[0] : "";
+    carriers[0]?.remove();
+    return Array.from(urls)[0];
 }
 
 // 提取唯一且完整的映射字体绑定，部分结构信号必须报错
