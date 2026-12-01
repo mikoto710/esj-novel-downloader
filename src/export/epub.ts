@@ -120,7 +120,8 @@ export async function buildEpub(chapters: Chapter[], metadata: BookMetadata, inc
         let mappingFontStyle = "";
         if (mappingExport) {
             const fontId = `font_${i + 1}`;
-            const fontFilename = `fonts/${fontId}_${mappingExport.font.sha256.slice(0, 12)}.${mappingExport.format}`;
+            const extension = mappingExport.font.mediaType.slice("font/".length);
+            const fontFilename = `fonts/${fontId}_${mappingExport.font.sha256.slice(0, 12)}.${extension}`;
             oebps.file(fontFilename, mappingExport.font.blob);
             manifestItems.push(
                 `<item id="${fontId}" href="${fontFilename}" media-type="${mappingExport.font.mediaType}"/>`

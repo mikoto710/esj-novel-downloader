@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_CHAPTER_MAPPING_FONT_BYTES, normalizeChapterMappingFont } from "../../src/content/mapping-font";
 import { normalizeParsedChapter, parseChapterHtml } from "../../src/site/chapter";
 import { createChapter } from "../support";
-import { createMappedContent, createWoff2Bytes } from "../support/mapped-font-fixture";
+import { createMappedContent, createTrueTypeBytes, createWoff2Bytes } from "../support/mapped-font-fixture";
 
 describe("normalizeChapterMappingFont", () => {
     it.each(['class="notranslate" translate="no"', ""])(
@@ -120,6 +120,16 @@ describe("normalizeChapterMappingFont", () => {
 
         await expect(normalizeChapterMappingFont(chapter)).rejects.toMatchObject({
             code: "woff2-invalid"
+        });
+    });
+
+    it("rejects a TrueType source with a truncated table", async () => {
+        const bytes = createTrueTypeBytes().subarray(0, 31);
+        const source = `data:font/truetype;base64,${Buffer.from(bytes).toString("base64")}`;
+
+        await expect(normalizeChapterMappingFont(createChapter(0), undefined, source)).rejects.toMatchObject({
+            code: "font-source-invalid",
+            reason: "ttf-directory-invalid"
         });
     });
 

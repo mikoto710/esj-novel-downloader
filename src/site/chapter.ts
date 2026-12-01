@@ -76,7 +76,7 @@ export function parseChapterHtml(html: string, defaultTitle: string) {
                 : "chapter-content-missing";
     }
 
-    // 在丢弃页头和采集插图前取出章节绑定的 WOFF
+    // 在丢弃页头和采集插图前取出章节绑定的字体
     const encryptedFontUrl = contentEl ? extractEncryptedFontUrl(contentEl, html) : undefined;
     const contentHtml = contentEl ? contentEl.innerHTML : "";
 

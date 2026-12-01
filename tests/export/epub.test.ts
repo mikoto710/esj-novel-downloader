@@ -14,8 +14,11 @@ vi.mock("../../src/browser/script-loader", () => ({
 
 import { buildEpub } from "../../src/export/epub";
 import { createMissingChapterPlaceholder } from "../../src/export/snapshot";
+import { normalizeChapterMappingFont } from "../../src/content/mapping-font";
+import { normalizeParsedChapter, parseChapterHtml } from "../../src/site/chapter";
 
 import { createBookMetadata, createChapter, createChapterImage } from "../support";
+import { createTrueTypeBytes } from "../support/mapped-font-fixture";
 
 const metadata = createBookMetadata({ title: "测试书籍", tags: [] });
 
@@ -81,6 +84,23 @@ describe("buildEpub image resources", () => {
         expect(chapterXhtml).toContain('lang="en"');
         expect(chapterXhtml).toContain("font-feature-settings: &quot;locl&quot; 0");
         expect(embeddedFont).toEqual(fontBytes);
+    });
+
+    it("exports the cached TrueType from an unmarked chapter with its EPUB and CSS formats", async () => {
+        const bytes = createTrueTypeBytes();
+        const url = `data:font/truetype;base64,${Buffer.from(bytes).toString("base64")}`;
+        const html = `<style>@font-face {font-family: EncryptedFont; src: url('${url}') format('truetype');}</style>
+            <div class="forum-content"><section style="font-family: EncryptedFont"><p>合成正文</p></section></div>`;
+        const { chapter } = await normalizeParsedChapter(parseChapterHtml(html, "章节"));
+        const cached = await normalizeChapterMappingFont(chapter);
+        expect(cached.chapter.mappingFont?.blob.type).toBe("font/ttf");
+
+        const epub = await buildEpub([cached.chapter], metadata, false);
+        const zip = await JSZip.loadAsync(await epub.arrayBuffer());
+        const href = `fonts/font_1_${chapter.mappingFont?.sha256.slice(0, 12)}.ttf`;
+        expect(await zip.file("OEBPS/content.opf")?.async("string")).toContain(`href="${href}" media-type="font/ttf"`);
+        expect(await zip.file("OEBPS/chap_1.xhtml")?.async("string")).toContain(`url('${href}') format('truetype')`);
+        expect(await zip.file(`OEBPS/${href}`)?.async("uint8array")).toEqual(bytes);
     });
 
     it("keeps the explicit missing chapter warning and source URL", async () => {

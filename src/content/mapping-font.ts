@@ -2,6 +2,7 @@ import type { Chapter, ChapterMappingFont } from "./model";
 
 export const MAX_CHAPTER_MAPPING_FONT_BYTES = 4 * 1024 * 1024;
 const ENCRYPTED_FONT_FAMILY = "EncryptedFont";
+const FONT_FORMAT = { "font/woff": "woff", "font/woff2": "woff2", "font/ttf": "truetype" } as const;
 
 export type ChapterMappingKind = "normal" | "mapped";
 
@@ -21,7 +22,7 @@ export interface PreparedChapterMappingExport {
     contentHtml: string;
     fontFamily: string;
     font: ChapterMappingFont;
-    format: "woff" | "woff2";
+    format: (typeof FONT_FORMAT)[ChapterMappingFont["mediaType"]];
 }
 
 export type MappingFontErrorCode =
@@ -43,6 +44,7 @@ export type MappingFontErrorReason =
     | "font-media-type-invalid"
     | "font-size-limit-exceeded"
     | "woff-header-invalid"
+    | "ttf-directory-invalid"
     | "woff2-header-too-short"
     | "woff2-signature-invalid"
     | "woff2-length-mismatch"
@@ -202,9 +204,10 @@ function findDataCssLinkLocations(template: HTMLTemplateElement): {
 }
 
 function isMappedFamily(family: string, mediaType: ChapterMappingFont["mediaType"]): boolean {
-    return mediaType === "font/woff"
-        ? family === ENCRYPTED_FONT_FAMILY
-        : mediaType === "font/woff2" && /^\d+$/.test(family);
+    if (mediaType === "font/woff2") {
+        return /^\d+$/.test(family);
+    }
+    return (mediaType === "font/woff" || mediaType === "font/ttf") && family === ENCRYPTED_FONT_FAMILY;
 }
 
 function findMappedSection(
@@ -302,6 +305,26 @@ function extractMappingFont(contentHtml: string): ExtractedMappingFont | null {
     return { family: sectionFamily, bytes: parsedFont.bytes, contentHtml: template.innerHTML };
 }
 
+// TrueType 没有整文件长度字段，从 sfnt 目录核对每张表的范围
+function hasValidTrueTypeDirectory(view: DataView): boolean {
+    if (view.byteLength < 12 || view.getUint32(0) !== 0x00010000) {
+        return false;
+    }
+    const tableCount = view.getUint16(4);
+    const directoryEnd = 12 + tableCount * 16;
+    if (!tableCount || directoryEnd > view.byteLength) {
+        return false;
+    }
+    for (let record = 12; record < directoryEnd; record += 16) {
+        const offset = view.getUint32(record + 8);
+        const length = view.getUint32(record + 12);
+        if (offset < directoryEnd || offset + length > view.byteLength) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function validateFontBytes(bytes: Uint8Array, mediaType: ChapterMappingFont["mediaType"]): void {
     if (bytes.byteLength > MAX_CHAPTER_MAPPING_FONT_BYTES) {
         throw new MappingFontError("font-too-large", "font-size-limit-exceeded", {
@@ -309,6 +332,12 @@ function validateFontBytes(bytes: Uint8Array, mediaType: ChapterMappingFont["med
         });
     }
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (mediaType === "font/ttf") {
+        if (!hasValidTrueTypeDirectory(view)) {
+            throw new MappingFontError("font-source-invalid", "ttf-directory-invalid");
+        }
+        return;
+    }
     if (mediaType === "font/woff") {
         if (bytes.byteLength < 44 || view.getUint32(0) !== 0x774f4646 || view.getUint32(8) !== bytes.byteLength) {
             throw new MappingFontError("font-source-invalid", "woff-header-invalid");
@@ -403,8 +432,9 @@ export async function normalizeChapterMappingFont(
         if (!encryptedFontUrl) {
             throw new MappingFontError("font-source-invalid", "font-source-missing");
         }
-        const { mediaType, bytes } = parseDataUrl(encryptedFontUrl);
-        if (mediaType !== "font/woff") {
+        const { mediaType: sourceType, bytes } = parseDataUrl(encryptedFontUrl);
+        const mediaType = sourceType === "font/truetype" ? "font/ttf" : sourceType;
+        if (mediaType !== "font/woff" && mediaType !== "font/ttf") {
             throw new MappingFontError("font-source-invalid", "font-media-type-invalid");
         }
         const mappingFont = await createMappingFont(ENCRYPTED_FONT_FAMILY, bytes, mediaType, signal);
@@ -489,6 +519,6 @@ export function prepareChapterMappingExport(
         contentHtml: template.innerHTML,
         fontFamily,
         font,
-        format: font.mediaType === "font/woff" ? "woff" : "woff2"
+        format: FONT_FORMAT[font.mediaType]
     };
 }
