@@ -473,6 +473,13 @@ export function prepareChapterMappingExport(
     const mappedSection = mappedSections[0];
     mappedSection.style.fontFamily = `'${fontFamily}', sans-serif`;
 
+    // 显式继承章节的映射字体，避免原站样式为段落指定其他字体而导致乱码
+    mappedSection.querySelectorAll<HTMLParagraphElement>(":scope > p").forEach((paragraph) => {
+        if (!paragraph.style.fontFamily) {
+            paragraph.style.fontFamily = "inherit";
+        }
+    });
+
     // 旧数字字体需要关闭地区字形替换，新版沿用原正文的语言与字形设置
     if (font.mediaType === "font/woff2") {
         mappedSection.lang = "en";
