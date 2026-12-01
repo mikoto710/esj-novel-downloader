@@ -24,7 +24,7 @@ export interface Chapter {
 export interface ChapterMappingFont {
     family: string;
     blob: Blob;
-    mediaType: "font/woff2";
+    mediaType: "font/woff2" | "font/woff";
     sha256: string;
 }
 

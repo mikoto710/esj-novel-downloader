@@ -142,7 +142,7 @@ async function embedMappingFont(
     mappingExport: NonNullable<ReturnType<typeof prepareChapterMappingExport>>
 ): Promise<string> {
     const dataUrl = await blobToBase64(mappingExport.font.blob);
-    return `@font-face { font-family: '${mappingExport.fontFamily}'; src: url('${dataUrl}') format('woff2'); font-display: swap; }`;
+    return `@font-face { font-family: '${mappingExport.fontFamily}'; src: url('${dataUrl}') format('${mappingExport.format}'); font-display: swap; }`;
 }
 
 /**

@@ -120,10 +120,12 @@ export async function buildEpub(chapters: Chapter[], metadata: BookMetadata, inc
         let mappingFontStyle = "";
         if (mappingExport) {
             const fontId = `font_${i + 1}`;
-            const fontFilename = `fonts/${fontId}_${mappingExport.font.sha256.slice(0, 12)}.woff2`;
+            const fontFilename = `fonts/${fontId}_${mappingExport.font.sha256.slice(0, 12)}.${mappingExport.format}`;
             oebps.file(fontFilename, mappingExport.font.blob);
-            manifestItems.push(`<item id="${fontId}" href="${fontFilename}" media-type="font/woff2"/>`);
-            mappingFontStyle = `<style>@font-face { font-family: '${mappingExport.fontFamily}'; src: url('${fontFilename}') format('woff2'); font-display: swap; }</style>`;
+            manifestItems.push(
+                `<item id="${fontId}" href="${fontFilename}" media-type="${mappingExport.font.mediaType}"/>`
+            );
+            mappingFontStyle = `<style>@font-face { font-family: '${mappingExport.fontFamily}'; src: url('${fontFilename}') format('${mappingExport.format}'); font-display: swap; }</style>`;
         }
 
         // 处理章节中的图片

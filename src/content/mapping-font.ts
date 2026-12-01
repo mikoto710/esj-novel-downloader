@@ -20,6 +20,7 @@ export interface PreparedChapterMappingExport {
     contentHtml: string;
     fontFamily: string;
     font: ChapterMappingFont;
+    format: "woff" | "woff2";
 }
 
 export type MappingFontErrorCode =
@@ -40,6 +41,7 @@ export type MappingFontErrorReason =
     | "font-source-missing"
     | "font-media-type-invalid"
     | "font-size-limit-exceeded"
+    | "woff-header-invalid"
     | "woff2-header-too-short"
     | "woff2-signature-invalid"
     | "woff2-length-mismatch"
@@ -198,14 +200,25 @@ function findDataCssLinkLocations(template: HTMLTemplateElement): {
     return { signalCount: links.length, locations };
 }
 
-function findMappedSection(elements: Element[]): HTMLElement[] {
+function isMappedFamily(family: string, mediaType: ChapterMappingFont["mediaType"]): boolean {
+    return mediaType === "font/woff" ? family === "EncryptedFont" : mediaType === "font/woff2" && /^\d+$/.test(family);
+}
+
+function findMappedSection(
+    elements: Element[],
+    mediaType: ChapterMappingFont["mediaType"] = "font/woff2"
+): HTMLElement[] {
     return elements.filter((element): element is HTMLElement => {
         if (element.tagName !== "SECTION") {
             return false;
         }
         const section = element as HTMLElement;
         const family = getFirstFontFamily(section.style.fontFamily);
-        return /^\d+$/.test(family) && Boolean(section.textContent?.trim());
+        return (
+            isMappedFamily(family, mediaType) &&
+            (mediaType === "font/woff2" || section.matches('.notranslate[translate="no"]')) &&
+            Boolean(section.textContent?.trim())
+        );
     });
 }
 
@@ -249,16 +262,22 @@ function extractMappingFont(contentHtml: string): ExtractedMappingFont | null {
     return { family: sectionFamily, bytes: parsedFont.bytes, contentHtml: template.innerHTML };
 }
 
-function validateWoff2Bytes(bytes: Uint8Array): void {
+function validateFontBytes(bytes: Uint8Array, mediaType: ChapterMappingFont["mediaType"]): void {
     if (bytes.byteLength > MAX_CHAPTER_MAPPING_FONT_BYTES) {
         throw new MappingFontError("font-too-large", "font-size-limit-exceeded", {
             maxBytes: MAX_CHAPTER_MAPPING_FONT_BYTES
         });
     }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (mediaType === "font/woff") {
+        if (bytes.byteLength < 44 || view.getUint32(0) !== 0x774f4646 || view.getUint32(8) !== bytes.byteLength) {
+            throw new MappingFontError("font-source-invalid", "woff-header-invalid");
+        }
+        return;
+    }
     if (bytes.byteLength < 48) {
         throw new MappingFontError("woff2-invalid", "woff2-header-too-short");
     }
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     if (view.getUint32(0, false) !== 0x774f4632) {
         throw new MappingFontError("woff2-invalid", "woff2-signature-invalid");
     }
@@ -275,7 +294,7 @@ async function getSha256(bytes: Uint8Array): Promise<string> {
 
 async function createMappingFont(family: string, bytes: Uint8Array, signal?: AbortSignal): Promise<ChapterMappingFont> {
     throwIfAborted(signal);
-    validateWoff2Bytes(bytes);
+    validateFontBytes(bytes, "font/woff2");
     const sha256 = await getSha256(bytes);
     throwIfAborted(signal);
     const source = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
@@ -287,13 +306,13 @@ async function createMappingFont(family: string, bytes: Uint8Array, signal?: Abo
     };
 }
 
-function findNormalizedMappedFamily(contentHtml: string): string | null {
+function findNormalizedMappedFamily(contentHtml: string, mediaType: ChapterMappingFont["mediaType"]): string | null {
     const template = createTemplate(contentHtml);
     const elements = getDirectElements(template);
     const dataCssLink = elements.some(
         (element) => element.tagName === "LINK" && (element.getAttribute("href") || "").startsWith("data:text/css")
     );
-    const mappedSections = findMappedSection(elements);
+    const mappedSections = findMappedSection(elements, mediaType);
     if (dataCssLink || mappedSections.length !== 1) {
         return null;
     }
@@ -305,15 +324,15 @@ async function validateStoredMappingFont(
     font: ChapterMappingFont,
     signal?: AbortSignal
 ): Promise<void> {
-    if (!/^\d+$/.test(font.family) || font.mediaType !== "font/woff2" || font.blob.type !== "font/woff2") {
+    if (!isMappedFamily(font.family, font.mediaType) || font.blob.type !== font.mediaType) {
         throw new MappingFontError("font-source-invalid", "cached-font-metadata-invalid");
     }
-    if (findNormalizedMappedFamily(chapter.content) !== font.family) {
+    if (findNormalizedMappedFamily(chapter.content, font.mediaType) !== font.family) {
         throw new MappingFontError("structure-invalid", "cached-font-family-mismatch");
     }
     throwIfAborted(signal);
     const bytes = new Uint8Array(await font.blob.arrayBuffer());
-    validateWoff2Bytes(bytes);
+    validateFontBytes(bytes, font.mediaType);
     const sha256 = await getSha256(bytes);
     throwIfAborted(signal);
     if (sha256 !== font.sha256) {
@@ -366,9 +385,8 @@ export function prepareChapterMappingExport(
         return null;
     }
     if (
-        !/^\d+$/.test(font.family) ||
-        font.mediaType !== "font/woff2" ||
-        font.blob.type !== "font/woff2" ||
+        !isMappedFamily(font.family, font.mediaType) ||
+        font.blob.type !== font.mediaType ||
         font.blob.size === 0 ||
         !/^[a-f0-9]{64}$/.test(font.sha256)
     ) {
@@ -379,7 +397,7 @@ export function prepareChapterMappingExport(
 
     const template = createTemplate(chapter.content);
     const elements = getDirectElements(template);
-    const mappedSections = findMappedSection(elements);
+    const mappedSections = findMappedSection(elements, font.mediaType);
     if (mappedSections.length !== 1 || getFirstFontFamily(mappedSections[0].style.fontFamily) !== font.family) {
         throw new MappingFontError("structure-invalid", "export-font-family-mismatch", { chapter: chapterIndex + 1 });
     }
@@ -397,9 +415,15 @@ export function prepareChapterMappingExport(
     const mappedSection = mappedSections[0];
     mappedSection.style.fontFamily = `'${fontFamily}', sans-serif`;
 
-    // ESJZone 原页面使用 lang="en"；若导出文档继承中文 locale，字体的 locl 会让部分源码位回退成错误字形
-    // 临时视觉方案必须复现原页面 shaping 环境，并显式关闭地区字形替换，避免不同浏览器或 EPUB 阅读器再次覆盖映射 glyph
-    mappedSection.lang = "en";
-    mappedSection.style.fontFeatureSettings = '"locl" 0';
-    return { contentHtml: template.innerHTML, fontFamily, font };
+    // 旧数字字体需要关闭地区字形替换，新版沿用原正文的语言与字形设置
+    if (font.mediaType === "font/woff2") {
+        mappedSection.lang = "en";
+        mappedSection.style.fontFeatureSettings = '"locl" 0';
+    }
+    return {
+        contentHtml: template.innerHTML,
+        fontFamily,
+        font,
+        format: font.mediaType === "font/woff" ? "woff" : "woff2"
+    };
 }
