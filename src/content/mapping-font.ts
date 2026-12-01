@@ -1,6 +1,7 @@
 import type { Chapter, ChapterMappingFont } from "./model";
 
 export const MAX_CHAPTER_MAPPING_FONT_BYTES = 4 * 1024 * 1024;
+const ENCRYPTED_FONT_FAMILY = "EncryptedFont";
 
 export type ChapterMappingKind = "normal" | "mapped";
 
@@ -201,7 +202,9 @@ function findDataCssLinkLocations(template: HTMLTemplateElement): {
 }
 
 function isMappedFamily(family: string, mediaType: ChapterMappingFont["mediaType"]): boolean {
-    return mediaType === "font/woff" ? family === "EncryptedFont" : mediaType === "font/woff2" && /^\d+$/.test(family);
+    return mediaType === "font/woff"
+        ? family === ENCRYPTED_FONT_FAMILY
+        : mediaType === "font/woff2" && /^\d+$/.test(family);
 }
 
 function findMappedSection(
@@ -220,6 +223,43 @@ function findMappedSection(
             Boolean(section.textContent?.trim())
         );
     });
+}
+
+/**
+ * 在完整页面中取出新版正文字体，移除批量响应中的字体占位图片
+ */
+export function extractEncryptedFontUrl(body: HTMLElement, pageHtml: string): string | undefined {
+    if (!pageHtml.includes(ENCRYPTED_FONT_FAMILY)) {
+        return undefined;
+    }
+    const sections = findMappedSection(Array.from(body.children), "font/woff");
+    if (!sections.length) {
+        return undefined;
+    }
+    const carriers = body.querySelectorAll<HTMLImageElement>(":scope > p > img.decrypt_hack[onerror]");
+    // 空串表示正文确实依赖该字体，但缺少唯一来源，交由现有的字体失败流程处理
+    if (sections.length !== 1 || carriers.length > 1) {
+        return "";
+    }
+    const section = sections[0];
+    const lang = section.closest("[lang]")?.getAttribute("lang");
+    if (lang) {
+        section.lang = lang;
+    }
+
+    // 阅读页已将声明移到 head，批量响应中则只读取占位属性内的 CSS 字面量
+    const carrier = carriers[0];
+    const styles = carrier
+        ? [carrier.getAttribute("onerror") || ""]
+        : Array.from(body.ownerDocument.head.querySelectorAll("style"), (style) => style.textContent || "");
+    carrier?.remove();
+    const urls = new Set(
+        styles
+            .flatMap(getFontFaceBlocks)
+            .filter((block) => getCssFontFamily(block) === ENCRYPTED_FONT_FAMILY)
+            .map(getCssFontDataUrl)
+    );
+    return urls.size === 1 ? Array.from(urls)[0] : "";
 }
 
 // 提取唯一且完整的映射字体绑定，部分结构信号必须报错
@@ -292,16 +332,21 @@ async function getSha256(bytes: Uint8Array): Promise<string> {
     return Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
-async function createMappingFont(family: string, bytes: Uint8Array, signal?: AbortSignal): Promise<ChapterMappingFont> {
+async function createMappingFont(
+    family: string,
+    bytes: Uint8Array,
+    mediaType: ChapterMappingFont["mediaType"],
+    signal?: AbortSignal
+): Promise<ChapterMappingFont> {
     throwIfAborted(signal);
-    validateFontBytes(bytes, "font/woff2");
+    validateFontBytes(bytes, mediaType);
     const sha256 = await getSha256(bytes);
     throwIfAborted(signal);
     const source = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     return {
         family,
-        blob: new Blob([source], { type: "font/woff2" }),
-        mediaType: "font/woff2",
+        blob: new Blob([source], { type: mediaType }),
+        mediaType,
         sha256
     };
 }
@@ -345,12 +390,25 @@ async function validateStoredMappingFont(
  */
 export async function normalizeChapterMappingFont(
     chapter: Chapter,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    encryptedFontUrl?: string
 ): Promise<NormalizedChapterMapping> {
     throwIfAborted(signal);
     if (chapter.mappingFont) {
         await validateStoredMappingFont(chapter, chapter.mappingFont, signal);
         return { kind: "mapped", chapter, changed: false };
+    }
+
+    if (encryptedFontUrl !== undefined) {
+        if (!encryptedFontUrl) {
+            throw new MappingFontError("font-source-invalid", "font-source-missing");
+        }
+        const { mediaType, bytes } = parseDataUrl(encryptedFontUrl);
+        if (mediaType !== "font/woff") {
+            throw new MappingFontError("font-source-invalid", "font-media-type-invalid");
+        }
+        const mappingFont = await createMappingFont(ENCRYPTED_FONT_FAMILY, bytes, mediaType, signal);
+        return { kind: "mapped", chapter: { ...chapter, mappingFont }, changed: true };
     }
 
     // 普通缓存通常不含这两个标记，先走快速路径，避免高命中任务重复创建数千个 DOM
@@ -362,7 +420,7 @@ export async function normalizeChapterMappingFont(
     if (!extracted) {
         return { kind: "normal", chapter, changed: false };
     }
-    const mappingFont = await createMappingFont(extracted.family, extracted.bytes, signal);
+    const mappingFont = await createMappingFont(extracted.family, extracted.bytes, "font/woff2", signal);
     return {
         kind: "mapped",
         chapter: { ...chapter, content: extracted.contentHtml, mappingFont },

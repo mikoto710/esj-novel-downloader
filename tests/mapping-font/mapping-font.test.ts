@@ -2,10 +2,35 @@
 
 import { describe, expect, it } from "vitest";
 import { MAX_CHAPTER_MAPPING_FONT_BYTES, normalizeChapterMappingFont } from "../../src/content/mapping-font";
+import { normalizeParsedChapter, parseChapterHtml } from "../../src/site/chapter";
 import { createChapter } from "../support";
 import { createMappedContent, createWoff2Bytes } from "../support/mapped-font-fixture";
 
 describe("normalizeChapterMappingFont", () => {
+    it("retains the bound WOFF from both the fetched chapter and the rendered reading page", async () => {
+        // Issue #6 的 722–724 章在批量响应与打开后的阅读页中使用同一份字体
+        const bytes = new Uint8Array(44);
+        const header = new DataView(bytes.buffer);
+        header.setUint32(0, 0x774f4646);
+        header.setUint32(8, bytes.length);
+        const url = `data:font/woff;base64,${Buffer.from(bytes).toString("base64")}`;
+        const css = `@font-face {font-family: 'EncryptedFont'; src: url('${url}') format('woff');}`;
+        const body = `<section class="notranslate" translate="no" style="font-family: 'EncryptedFont', sans-serif">测试正文</section>`;
+        const carrier = `<p><img class="decrypt_hack" onerror="style.innerHTML = \`${css}\`;"></p>`;
+        const pages = [
+            `<html lang="en"><body><div class="forum-content">${carrier}${body}</div></body></html>`,
+            `<html lang="en"><head><style>${css}</style></head><body><div class="forum-content">${body}</div></body></html>`
+        ];
+        for (const html of pages) {
+            const result = await normalizeParsedChapter(parseChapterHtml(html, "章节"));
+            expect(result.kind).toBe("mapped");
+            expect(result.chapter.mappingFont?.mediaType).toBe("font/woff");
+            expect(await result.chapter.mappingFont?.blob.arrayBuffer()).toEqual(bytes.buffer);
+            expect(result.chapter.content).not.toContain("decrypt_hack");
+            expect(result.chapter.content).not.toContain("base64");
+        }
+    });
+
     it("extracts a strictly matched font and removes the page data CSS", async () => {
         const chapter = createChapter(0, { content: createMappedContent() });
 

@@ -1,6 +1,6 @@
 import type { Chapter } from "../content/model";
 import type { ChapterFetcherPort, ChapterPageFailureCode, DownloadTask } from "../download/contracts";
-import { normalizeChapterMappingFont } from "../content/mapping-font";
+import { extractEncryptedFontUrl, normalizeChapterMappingFont } from "../content/mapping-font";
 import { isReadingElement } from "../content/reading-markup";
 import { fetchPageText, fetchWithTimeout } from "../browser/request";
 import { processHtmlImages, type ImageProcessingFailure } from "./images";
@@ -76,7 +76,8 @@ export function parseChapterHtml(html: string, defaultTitle: string) {
                 : "chapter-content-missing";
     }
 
-    // HTML 与 EPUB 共用原始正文 HTML，插图和字体随后处理
+    // 在丢弃页头和采集插图前取出章节绑定的 WOFF
+    const encryptedFontUrl = contentEl ? extractEncryptedFontUrl(contentEl, html) : undefined;
     const contentHtml = contentEl ? contentEl.innerHTML : "";
 
     // 获取用于 TXT 的纯文本
@@ -88,7 +89,8 @@ export function parseChapterHtml(html: string, defaultTitle: string) {
         contentHtml,
         contentText,
         bookName,
-        ...(pageFailure ? { pageFailure } : {})
+        ...(pageFailure ? { pageFailure } : {}),
+        ...(encryptedFontUrl !== undefined ? { encryptedFontUrl } : {})
     };
 }
 
@@ -102,7 +104,8 @@ export function normalizeParsedChapter(result: ReturnType<typeof parseChapterHtm
             content: result.contentHtml,
             txtSegment: `${result.title}\n\n${result.author}\n\n${result.contentText}\n\n`
         },
-        signal
+        signal,
+        result.encryptedFontUrl
     );
 }
 
