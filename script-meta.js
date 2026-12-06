@@ -25,8 +25,10 @@ export default function getMeta() {
             "https://www.esjzone.one/forum/*"
         ],
         "run-at": "document-start",
-        grant: ["GM_setValue", "GM_getValue", "GM_xmlhttpRequest", "GM_info", "unsafeWindow"],
+        grant: ["GM_setValue", "GM_getValue", "GM.setValue", "GM_xmlhttpRequest", "GM_info", "unsafeWindow"],
         connect: [
+            "github.com",
+            "release-assets.githubusercontent.com",
             "*" // 图片来源域名不固定，允许 GM 跨域请求连接任意域名
         ]
     };

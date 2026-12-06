@@ -19,3 +19,9 @@
 shasum -a 256 resources/glyph-index.zip
 unzip -p resources/glyph-index.zip profiles.json | python3 -m json.tool --sort-keys --no-ensure-ascii
 ```
+
+## 构建发行字库
+
+更新索引、字形解码器、随包依赖或许可证，以及准备新脚本版本时，运行 `npm run build:glyph`。命令按 `package.json` 版本生成 `dist/esj-glyph-library-<版本>.zip`，并更新[脚本引用的发行信息](../src/storage/glyph-release.ts)。将发行信息随相关改动提交，ZIP 由 Release 上传。
+
+Release 运行 `npm run build:glyph -- --check`，从标签源码重建 ZIP，并与已提交的版本、下载地址、字节数和 SHA-256 核对。每版脚本从自己的标签下载字库。已发布字库的内容更新随新版本分发。

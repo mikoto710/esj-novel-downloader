@@ -55,11 +55,15 @@ jobs:
             exit 1
           fi
 
+          echo "version=${package_version}" >> "${GITHUB_OUTPUT}"
           echo "prerelease=${prerelease}" >> "${GITHUB_OUTPUT}"
           echo "Release ${GITHUB_REF_NAME} validated against ${required_branch}."
 
       - name: Install Dependencies
         run: npm ci
+
+      - name: Build glyph ZIP and verify pinned release metadata
+        run: npm run build:glyph -- --check
 
       - name: Check and Build UserScript
         run: npm run build
@@ -70,6 +74,9 @@ jobs:
       - name: Create Release & Upload Asset
         uses: softprops/action-gh-release@v1
         with:
-          files: dist/esj-novel-downloader.user.js
+          files: |
+            dist/esj-novel-downloader.user.js
+            dist/esj-glyph-library-${{ steps.release-meta.outputs.version }}.zip
+          fail_on_unmatched_files: true
           generate_release_notes: true
           prerelease: ${{ steps.release-meta.outputs.prerelease }}

@@ -27,6 +27,16 @@ export default [
     prettierConfig,
 
     {
+        files: ["tools/glyph-library-build.js"],
+        languageOptions: { globals: globals.node }
+    },
+
+    {
+        files: ["tools/glyph-matcher.js", "tools/glyph-worker.js"],
+        languageOptions: { globals: globals.worker }
+    },
+
+    {
         files: ["**/*.ts"],
         plugins: {
             "@stylistic": stylistic

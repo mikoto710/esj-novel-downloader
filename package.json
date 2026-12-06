@@ -4,17 +4,18 @@
     "type": "module",
     "scripts": {
         "typecheck": "tsc --noEmit",
-        "lint": "eslint src tests",
+        "lint": "eslint src tests tools",
         "check": "npm run typecheck && npm run test",
         "build": "npm run check && npm run lint && npm run format:check && rollup -c",
         "build:fast": "npm run typecheck && rollup -c",
+        "build:glyph": "node tools/glyph-library-build.js",
         "test": "vitest run",
         "test:stress": "vitest run --config vitest.stress.config.ts",
         "test:watch": "vitest",
         "watch": "rollup -c -w",
         "format:check": "prettier --check \"src/**/*.{ts,js,css,json,md}\" \"tests/**/*.{ts,md}\" \"docs/**/*.md\" CONTRIBUTING.md README.md README.zh-TW.md package.json package-lock.json",
         "format": "prettier --write \"src/**/*.{ts,js,css,json,md}\" \"tests/**/*.{ts,md}\" \"docs/**/*.md\" CONTRIBUTING.md README.md README.zh-TW.md package.json package-lock.json",
-        "lint:fix": "eslint src tests --fix"
+        "lint:fix": "eslint src tests tools --fix"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
@@ -38,6 +39,7 @@
         "vitest": "^4.1.11"
     },
     "dependencies": {
+        "fflate": "0.8.3",
         "idb-keyval": "^6.2.2"
     }
 }

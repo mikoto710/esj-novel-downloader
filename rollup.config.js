@@ -6,6 +6,7 @@ import process from "node:process";
 import getMeta from "./script-meta.js";
 
 const isWatchMode = process.env.ROLLUP_WATCH === "true";
+const meta = getMeta();
 
 function inlineCss() {
     const suffix = "?inline";
@@ -38,8 +39,6 @@ function inlineCss() {
 }
 
 function getUserscriptHeader() {
-    const meta = getMeta();
-
     let header = "// ==UserScript==\n";
     for (const [key, value] of Object.entries(meta)) {
         if (Array.isArray(value)) {
@@ -55,10 +54,16 @@ function getUserscriptHeader() {
 function userscriptHeader() {
     return {
         name: "userscript-header",
-        generateBundle(_options, bundle) {
+        async generateBundle(_options, bundle) {
+            const zipLicense = await readFile("node_modules/fflate/LICENSE", "utf8");
+            const header = `${getUserscriptHeader()}
+/* fflate
+${zipLicense.trim()}
+*/
+`;
             for (const output of Object.values(bundle)) {
                 if (output.type === "chunk" && output.isEntry) {
-                    output.code = getUserscriptHeader() + output.code;
+                    output.code = header + output.code;
                 }
             }
         }
