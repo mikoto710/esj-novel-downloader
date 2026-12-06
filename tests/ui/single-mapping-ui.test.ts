@@ -30,6 +30,20 @@ describe("single-page mapped font UI", () => {
         installSinglePage();
     });
 
+    it("enables mapped TXT with the on-page proofing explanation", async () => {
+        installSinglePage(createMappedContent());
+        injectSinglePageButton();
+
+        await vi.waitFor(() => {
+            const { txt, html } = getButtons();
+            expect(txt.getAttribute("aria-disabled")).toBe("false");
+            expect(html.getAttribute("aria-disabled")).toBe("false");
+            expect(txt.textContent?.trim()).toBe("TXT 下载");
+            expect(txt.hasAttribute("title")).toBe(false);
+            expect(document.getElementById(txt.getAttribute("aria-describedby") ?? "")?.textContent).toContain("□");
+        });
+    });
+
     it("ignores an older asynchronous mapping result after a newer normal result", async () => {
         installSinglePage(createMappedContent());
         let resolveDigest!: (value: ArrayBuffer) => void;
@@ -44,17 +58,13 @@ describe("single-page mapped font UI", () => {
 
             document.querySelector(".forum-content")!.innerHTML = "<p>Newest normal body</p>";
             (document.querySelector(".customizer-text-switch button") as HTMLButtonElement).click();
-            await vi.waitFor(() => {
-                expect(getButtons().txt.getAttribute("aria-disabled")).toBe("false");
-                expect(getButtons().html.getAttribute("aria-disabled")).toBe("false");
-            });
+            await vi.waitFor(() => expect(document.querySelector("#esj-single-mapping-warning")).toBeNull());
 
             resolveDigest(new Uint8Array(32).buffer);
             await Promise.resolve();
             await Promise.resolve();
 
-            expect(getButtons().txt.getAttribute("aria-disabled")).toBe("false");
-            expect(getButtons().html.getAttribute("aria-disabled")).toBe("false");
+            expect(getButtons().txt.textContent?.trim()).toBe("下载 TXT");
             expect(document.querySelector("#esj-single-mapping-warning")).toBeNull();
         } finally {
             digestSpy.mockRestore();

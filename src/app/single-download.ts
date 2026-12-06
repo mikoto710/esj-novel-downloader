@@ -1,4 +1,4 @@
-import { getExportCapabilities } from "./export";
+import { prepareTextRecovery } from "./text-recovery";
 import { triggerDownload } from "../browser/files";
 import { buildCurrentChapterHtml, embedChapterImages } from "../export/html";
 import { buildCurrentChapterTxt } from "../export/txt";
@@ -9,7 +9,8 @@ import { getImageDownloadSetting } from "../storage/settings";
 import { processHtmlImages } from "../site/images";
 import { addDownloadHistory } from "../storage/history";
 import { MappingFontError } from "../content/mapping-font";
-import { confirmMappingFontExport } from "../ui/popups";
+import { confirmSingleMappedHtml } from "../ui/dialogs/mapping-font";
+import { confirmRecoveredExport } from "../ui/dialogs/recovery-export";
 import { showMessagePopup } from "../ui/dialogs/message";
 import { t } from "../ui/locale";
 import { isProtectedChapterHtml } from "../site/protected-chapter";
@@ -25,7 +26,7 @@ import {
 /**
  * 抓取并下载当前单章节页面
  */
-export async function downloadCurrentPage(format: "txt" | "html" = "txt"): Promise<void> {
+export async function downloadCurrentPage(requestedFormat: "txt" | "html" = "txt"): Promise<void> {
     const viewAllBtn = document.querySelector(".entry-navigation .view-all") as HTMLAnchorElement | null;
     const bookId =
         viewAllBtn?.href.match(/\/detail\/(\d+)/)?.[1] || location.pathname.match(/\/forum\/(\d+)\//)?.[1] || "unknown";
@@ -33,6 +34,7 @@ export async function downloadCurrentPage(format: "txt" | "html" = "txt"): Promi
     let diagnosticResult: "success" | "cancelled" | "failed" = "failed";
     let generated = false;
     let downloadTriggered = false;
+    let format = requestedFormat;
 
     startBrowserDiagnosticSession({
         taskId: diagnosticTaskId,
@@ -45,14 +47,14 @@ export async function downloadCurrentPage(format: "txt" | "html" = "txt"): Promi
     });
 
     try {
-        log(t("single.log.started", { format: format.toUpperCase() }));
+        log(t("single.log.started", { format: format.toUpperCase() }), diagnosticTaskId);
 
         const { txtIntro, filenameBookName, htmlMeta } = await readCurrentBookMetadata(viewAllBtn, diagnosticTaskId);
 
         const html = document.documentElement.outerHTML;
         const defaultTitle = document.title.split(" - ")[0] || "未命名章节";
         if (isProtectedChapterHtml(html)) {
-            log(t("protected.single.log", { title: defaultTitle }));
+            log(t("protected.single.log", { title: defaultTitle }), diagnosticTaskId);
             showMessagePopup({
                 tone: "warning",
                 title: t("protected.single.title"),
@@ -89,29 +91,36 @@ export async function downloadCurrentPage(format: "txt" | "html" = "txt"): Promi
             }
             throw error;
         }
-        const { mappingSummary, txtEnabled } = getExportCapabilities([normalized.chapter]);
-        if (format === "txt" && !txtEnabled) {
-            diagnosticResult = "cancelled";
-            showMessagePopup({
-                tone: "warning",
-                title: t("mapping.single.txtUnavailable"),
-                message: t("single.txtUnavailable.message")
-            });
-            return;
-        }
-        if (
-            format === "html" &&
-            mappingSummary.chapterCount > 0 &&
-            !(await confirmMappingFontExport("HTML", mappingSummary))
-        ) {
-            diagnosticResult = "cancelled";
-            return;
+        // 仅映射章节进入方式选择或字库还原，无法还原的 TXT 可经确认改为完整 HTML
+        let chapter = normalized.chapter;
+        let contentText = parsed.contentText;
+        if (chapter.mappingFont) {
+            const mode = format === "html" ? await confirmSingleMappedHtml(chapter.mappingFont.blob.size) : "restore";
+            if (mode === null) {
+                diagnosticResult = "cancelled";
+                return;
+            }
+            if (mode === "restore") {
+                const recovery = await prepareTextRecovery([chapter]);
+                const decision = recovery && (await confirmRecoveredExport(format, recovery.entries, true));
+                if (!recovery || !decision) {
+                    diagnosticResult = "cancelled";
+                    return;
+                }
+                if (decision.action === "embed") {
+                    format = "html";
+                } else {
+                    const [entry] = recovery.entries;
+                    chapter = entry.chapter;
+                    contentText = entry.contentText ?? "";
+                }
+            }
         }
 
+        // 标题和作者沿用原页，恢复结果只替换正文
         const title = parsed.title;
         const author = htmlMeta.author || parsed.author;
-        const contentText = parsed.contentText;
-        let contentHtml = normalized.chapter.content;
+        let contentHtml = chapter.content;
         const imageEnabled = getImageDownloadSetting();
         let imageSuccessCount = 0;
         let imageFailureCount = 0;
@@ -152,7 +161,7 @@ export async function downloadCurrentPage(format: "txt" | "html" = "txt"): Promi
             blob = buildCurrentChapterTxt({ intro: txtIntro, title, author, pageUrl: location.href, contentText });
         } else {
             blob = await buildCurrentChapterHtml(
-                { ...normalized.chapter, content: contentHtml },
+                { ...chapter, content: contentHtml },
                 { title, author, intro: htmlMeta.intro, pageUrl: location.href }
             );
         }
@@ -184,7 +193,7 @@ export async function downloadCurrentPage(format: "txt" | "html" = "txt"): Promi
             pageUrl: location.href
         });
 
-        log(t("single.log.completed", { format: format.toUpperCase() }));
+        log(t("single.log.completed", { format: format.toUpperCase() }), diagnosticTaskId);
         diagnosticResult = "success";
     } catch (error) {
         console.error(error);
@@ -238,7 +247,7 @@ async function readCurrentBookMetadata(bookLink: HTMLAnchorElement | null, diagn
 
     if (bookLink && bookLink.href) {
         try {
-            log(t("single.log.metadata"));
+            log(t("single.log.metadata"), diagnosticTaskId);
             const resp = await fetch(bookLink.href);
             const html = await resp.text();
             const doc = new DOMParser().parseFromString(html, "text/html");
@@ -269,7 +278,7 @@ async function readCurrentBookMetadata(bookLink: HTMLAnchorElement | null, diagn
 async function prepareCurrentChapterImages(contentHtml: string, title: string, diagnosticTaskId: string) {
     let imageSuccessCount = 0;
     let imageFailureCount: number;
-    log(t("single.log.images"));
+    log(t("single.log.images"), diagnosticTaskId);
     try {
         const processed = await processHtmlImages(contentHtml, 0);
 
@@ -289,7 +298,7 @@ async function prepareCurrentChapterImages(contentHtml: string, title: string, d
                 diagnosticTaskId
             );
         });
-        log(t("single.log.imagesEmbedded", { count: processed.images.length }));
+        log(t("single.log.imagesEmbedded", { count: processed.images.length }), diagnosticTaskId);
     } catch (imgErr) {
         imageFailureCount = (contentHtml.match(/<img\s/gi) || []).length;
         console.error(imgErr);
@@ -306,7 +315,7 @@ async function prepareCurrentChapterImages(contentHtml: string, title: string, d
                 diagnosticTaskId
             );
         }
-        log(t("single.log.imagesFailed"));
+        log(t("single.log.imagesFailed"), diagnosticTaskId);
     }
     return { contentHtml, imageSuccessCount, imageFailureCount };
 }

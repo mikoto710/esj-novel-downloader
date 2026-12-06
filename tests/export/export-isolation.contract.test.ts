@@ -12,6 +12,20 @@ import {
     installDocumentFixture
 } from "../support";
 import { deleteTestDatabase } from "../support/resources";
+import { createMappedContent } from "../support/mapped-font-fixture";
+
+function simulateInstalledGlyphLibrary(matches: Record<string, string | null> | null) {
+    const open = vi.fn().mockResolvedValue({
+        version: "fixture",
+        match: vi.fn().mockResolvedValue(matches),
+        close: vi.fn()
+    });
+    vi.doMock("../../src/storage/glyph-library", async (importOriginal) => ({
+        ...(await importOriginal<typeof import("../../src/storage/glyph-library")>()),
+        openGlyphLibrary: open
+    }));
+    return open;
+}
 
 describe("full-book and single-chapter export isolation", () => {
     const clickMock = vi.fn();
@@ -24,6 +38,7 @@ describe("full-book and single-chapter export isolation", () => {
         vi.resetModules();
         vi.doUnmock("../../src/site/images");
         vi.doUnmock("../../src/storage/history");
+        vi.doUnmock("../../src/storage/glyph-library");
         vi.stubGlobal("indexedDB", new IDBFactory());
         vi.stubGlobal("BroadcastChannel", undefined);
         const fixture = new DOMParser().parseFromString(createChapterFixture({ title: "单章测试" }), "text/html");
@@ -46,6 +61,7 @@ describe("full-book and single-chapter export isolation", () => {
     });
 
     it("preserves full-book data when exporting single TXT", async () => {
+        const openGlyphLibrary = simulateInstalledGlyphLibrary(null);
         const { state } = await import("../../src/app/page-session");
         const { downloadCurrentPage } = await import("../../src/app/single-download");
         const fullBookData = createCachedData();
@@ -59,6 +75,7 @@ describe("full-book and single-chapter export isolation", () => {
         expect(state.cachedData).toBe(fullBookData);
         expect(state.cachedData?.metadata.title).toBe("测试小说");
         expect(clickMock).toHaveBeenCalledOnce();
+        expect(openGlyphLibrary).not.toHaveBeenCalled();
         expect(diagnostic).toMatchObject({
             result: "success",
             book: { sourcePageType: "single" },
@@ -85,6 +102,119 @@ describe("full-book and single-chapter export isolation", () => {
         await downloadCurrentPage("txt");
 
         expect(await createObjectUrlMock.mock.calls[0][0].text()).toMatch(new RegExp(`\\n\\n${expected}$`));
+    });
+
+    it.each(["restored", "proof", "cancelled"] as const)(
+        "exports restored single TXT metadata and lines only after any necessary consent (%s)",
+        async (outcome) => {
+            document.querySelector(".forum-content")!.innerHTML = createMappedContent().replace(
+                "<p>合成正文</p>",
+                "<p>甲乙丙丁戊<br>己庚辛壬癸</p>"
+            );
+            simulateInstalledGlyphLibrary({
+                甲: "春",
+                乙: outcome === "restored" ? "夏" : null,
+                丙: "秋",
+                丁: "冬",
+                戊: "雪",
+                己: "朝",
+                庚: "午",
+                辛: "夕",
+                壬: "夜",
+                癸: "雨"
+            });
+            const { downloadCurrentPage } = await import("../../src/app/single-download");
+            const exporting = downloadCurrentPage("txt");
+
+            if (outcome !== "restored") {
+                try {
+                    await vi.waitFor(() =>
+                        expect(document.querySelector("#esj-recovery-prompt")?.textContent).toContain("□")
+                    );
+                    expect(clickMock).not.toHaveBeenCalled();
+                    document
+                        .querySelector<HTMLButtonElement>(
+                            outcome === "cancelled"
+                                ? "#esj-recovery-prompt [data-return]"
+                                : "#esj-recovery-prompt .esj-primary"
+                        )!
+                        .click();
+                } finally {
+                    document.querySelector("#esj-recovery-prompt")?.remove();
+                    await exporting;
+                }
+            } else {
+                await exporting;
+            }
+
+            if (outcome === "cancelled") {
+                expect(createObjectUrlMock).not.toHaveBeenCalled();
+                return;
+            }
+            expect((clickMock.mock.contexts[0] as HTMLAnchorElement).download).toBe("单章测试.txt");
+            const line = outcome === "restored" ? "春夏秋冬雪" : "春□秋冬雪";
+            expect(await createObjectUrlMock.mock.calls[0][0].text()).toBe(
+                `单章测试\n章节作者\n本章URL: ${location.href}\n\n${line}\n朝午夕夜雨`
+            );
+        }
+    );
+
+    it("downloads and records original-font HTML after confirming unsupported single TXT", async () => {
+        document.querySelector(".forum-content")!.innerHTML = createMappedContent();
+        simulateInstalledGlyphLibrary(null);
+        const addDownloadHistory = vi.fn().mockResolvedValue(undefined);
+        vi.doMock("../../src/storage/history", () => ({ addDownloadHistory }));
+        const { downloadCurrentPage } = await import("../../src/app/single-download");
+        const exporting = downloadCurrentPage("txt");
+
+        try {
+            await vi.waitFor(() =>
+                expect(document.querySelector("#esj-recovery-prompt .esj-primary")?.textContent).toContain("HTML")
+            );
+            expect(document.querySelector("#esj-recovery-prompt")?.textContent).toContain("单章测试");
+            expect(clickMock).not.toHaveBeenCalled();
+            document.querySelector<HTMLButtonElement>("#esj-recovery-prompt .esj-primary")!.click();
+        } finally {
+            document.querySelector("#esj-recovery-prompt")?.remove();
+            await exporting;
+        }
+
+        expect((clickMock.mock.contexts[0] as HTMLAnchorElement).download).toBe("单章测试.html");
+        const html = await createObjectUrlMock.mock.calls[0][0].text();
+        expect(html).toContain("data:font/woff2;base64,");
+        expect(html).toContain("合成正文");
+        expect(addDownloadHistory).toHaveBeenCalledWith(expect.objectContaining({ format: "html" }));
+        const { listBrowserDiagnosticSessions } = await import("../../src/diagnostics/runtime");
+        expect((await listBrowserDiagnosticSessions()).history[0].exports).toMatchObject([
+            { format: "html", outcome: "success", downloadTriggered: true }
+        ]);
+    });
+
+    it("combines the single HTML mode choice and confirmation without changing the default", async () => {
+        document.querySelector(".forum-content")!.innerHTML = createMappedContent();
+        const open = simulateInstalledGlyphLibrary(null);
+        const { setMappingExportMode, getMappingExportMode } = await import("../../src/storage/settings");
+        setMappingExportMode("restore");
+        const { downloadCurrentPage } = await import("../../src/app/single-download");
+        const exporting = downloadCurrentPage("html");
+
+        try {
+            await vi.waitFor(() => expect(document.querySelector("#esj-single-html-mode")).not.toBeNull());
+            const mode = document.querySelector<HTMLSelectElement>("#esj-single-html-mode")!;
+            expect(mode.value).toBe("restore");
+            mode.value = "embed";
+            mode.dispatchEvent(new Event("change"));
+            expect(document.getElementById(mode.getAttribute("aria-describedby")!)?.textContent).toContain("KiB");
+            expect(clickMock).not.toHaveBeenCalled();
+            document.querySelector<HTMLButtonElement>("#esj-mapping-export-continue")!.click();
+        } finally {
+            document.querySelector("#esj-mapping-export-confirm")?.remove();
+            await exporting;
+        }
+
+        expect(open).not.toHaveBeenCalled();
+        expect((clickMock.mock.contexts[0] as HTMLAnchorElement).download).toBe("单章测试.html");
+        expect(getMappingExportMode()).toBe("restore");
     });
 
     it("records an inline image failure without failing a single-chapter export", async () => {

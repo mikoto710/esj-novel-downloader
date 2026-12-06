@@ -4,7 +4,7 @@ import { downloadCurrentPage } from "../../app/single-download";
 import { parseChapterHtml, normalizeParsedChapter } from "../../site/chapter";
 import { MappingFontError } from "../../content/mapping-font";
 import { isProtectedChapterHtml } from "../../site/protected-chapter";
-import { bindInterfaceAttribute, subscribeInterfaceLocaleChange, t } from "../locale";
+import { bindInterfaceText, subscribeInterfaceLocaleChange, t } from "../locale";
 import { formatMappingFontError } from "../messages/mapping-font";
 
 const CUSTOMIZER_REFRESH_DELAY_MS = 150;
@@ -12,6 +12,7 @@ const CUSTOMIZER_REFRESH_DELAY_MS = 150;
 let mappingUiRefreshVersion = 0;
 let mappingUiRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 let mappingUiLifecycleInstalled = false;
+let singleExportInProgress = false;
 
 interface SingleExportElements {
     container: HTMLElement;
@@ -31,15 +32,16 @@ function getSingleExportElements(): SingleExportElements | null {
 
 function disableSingleExport(button: HTMLElement, reason: string): void {
     button.setAttribute("aria-disabled", "true");
+    button.removeAttribute("aria-describedby");
     button.setAttribute("title", reason);
     button.style.opacity = "0.5";
     button.style.cursor = "not-allowed";
 }
 
-function enableSingleExport(button: HTMLElement, title: string): void {
+function enableSingleExport(button: HTMLElement): void {
     delete button.dataset.esjProtected;
     button.setAttribute("aria-disabled", "false");
-    button.setAttribute("title", title);
+    button.removeAttribute("title");
     button.style.opacity = "";
     button.style.cursor = "pointer";
 }
@@ -113,14 +115,18 @@ async function updateSinglePageMappingUi(version: number): Promise<void> {
         if (!isCurrent()) {
             return;
         }
-        enableSingleExport(elements.txtButton, t("mapping.single.txtTitle"));
-        enableSingleExport(elements.htmlButton, t("mapping.single.htmlTitle"));
+        enableSingleExport(elements.txtButton);
+        enableSingleExport(elements.htmlButton);
         elements.container.querySelector("#esj-single-mapping-warning")?.remove();
-        if (normalized.kind !== "mapped") {
-            return;
+        const mapped = normalized.kind === "mapped";
+        bindInterfaceText(
+            elements.txtButton.querySelector("span")!,
+            mapped ? "mapping.single.mappedTxt" : "mapping.single.txtTitle"
+        );
+        if (mapped) {
+            replaceSingleMappingNotice(elements.container, t("mapping.single.warning"), "#a45b00");
+            elements.txtButton.setAttribute("aria-describedby", "esj-single-mapping-warning");
         }
-        disableSingleExport(elements.txtButton, t("mapping.single.txtDisabled"));
-        replaceSingleMappingNotice(elements.container, t("mapping.single.warning"), "#a45b00");
     } catch (error) {
         if (!isCurrent()) {
             return;
@@ -224,14 +230,14 @@ function createSingleExportButton(format: "txt" | "html"): HTMLElement {
     const isText = format === "txt";
     const titleKey = isText ? "mapping.single.txtTitle" : "mapping.single.htmlTitle";
     const button = el(
-        "a",
+        "button",
         {
             id: isText ? "btn-download-single" : "btn-download-single-html",
+            type: "button",
             className: "btn btn-outline-secondary view-all",
-            style: `margin-left: ${isText ? 5 : 10}px; cursor: pointer;`,
-            onclick: (event: Event) => {
-                event.preventDefault();
-                if (handleProtectedSingleExport(button)) {
+            style: `margin-left:${isText ? 5 : 10}px;display:inline-flex;align-items:center;gap:4px;`,
+            onclick: async () => {
+                if (singleExportInProgress || handleProtectedSingleExport(button)) {
                     return;
                 }
                 if (button.getAttribute("aria-disabled") === "true") {
@@ -239,12 +245,20 @@ function createSingleExportButton(format: "txt" | "html"): HTMLElement {
                     showMessagePopup({ tone: "warning", title, message: button.getAttribute("title") || title });
                     return;
                 }
-                downloadCurrentPage(format);
+                singleExportInProgress = true;
+                try {
+                    await downloadCurrentPage(format);
+                } finally {
+                    singleExportInProgress = false;
+                }
             }
         },
-        [el("i", { className: isText ? "icon-download" : "icon-code" })]
+        [
+            el("i", { className: isText ? "icon-download" : "icon-code", "aria-hidden": "true" }),
+            bindInterfaceText(el("span"), titleKey)
+        ]
     );
-    return bindInterfaceAttribute(button, "title", titleKey);
+    return button;
 }
 
 /**

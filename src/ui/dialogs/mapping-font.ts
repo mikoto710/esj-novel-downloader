@@ -1,9 +1,10 @@
 import type { MappingFontDetection, MappingFontFailure, MappingFontSummary } from "../../download/contracts";
+import { getMappingExportMode, type MappingExportMode } from "../../storage/settings";
 import { el } from "../dom";
 import { showMessagePopup } from "./message";
 import { createConfirmationPopup, showDecisionDialog } from "./common";
 import { t } from "../locale";
-import { formatMappingFontBytes, formatMappingFontError } from "../messages/mapping-font";
+import { formatMappingFontBytes, formatMappingFontEmbedNotice, formatMappingFontError } from "../messages/mapping-font";
 
 /**
  * 在下载进度弹窗中持续显示映射字体限制
@@ -94,15 +95,50 @@ export function confirmMappingFontExport(
         return createConfirmationPopup(finish, {
             id: "esj-mapping-export-confirm",
             title: t("mapping.export.title", { format }),
-            body: [
-                t("mapping.export.message", {
-                    count: summary.chapterCount,
-                    bytes: formatMappingFontBytes(summary.fontBytes),
-                    format
-                })
-            ],
+            body: [formatMappingFontEmbedNotice(format, summary)],
             cancel: { text: t("mapping.export.back") },
             confirm: { id: "esj-mapping-export-continue", text: t("mapping.export.continue", { format }) }
         });
     });
+}
+
+/**
+ * 单章 HTML 在同一窗口选择本次方式并确认嵌入原字体的限制
+ */
+export function confirmSingleMappedHtml(fontBytes: number): Promise<MappingExportMode | null> {
+    const id = "esj-single-html-mode";
+    const note = el("p", { id: "esj-single-html-note", style: "margin:8px 0 0;" });
+    const mode = el("select", { id, "aria-describedby": note.id, style: "max-width:100%;" }, [
+        el("option", { value: "embed" }, [t("mapping.mode.embed")]),
+        el("option", { value: "restore" }, [t("mapping.mode.restore")])
+    ]);
+    mode.value = getMappingExportMode();
+    const describeMode = () => {
+        note.textContent =
+            mode.value === "restore"
+                ? t("mapping.single.htmlRestoreNote")
+                : formatMappingFontEmbedNotice("HTML", { chapterCount: 1, fontBytes });
+    };
+    mode.addEventListener("change", describeMode);
+    describeMode();
+
+    return showDecisionDialog<MappingExportMode | null>({ dismissed: null, focus: `#${id}` }, (finish) =>
+        createConfirmationPopup(
+            (confirmed) => finish(confirmed ? (mode.value === "restore" ? "restore" : "embed") : null),
+            {
+                id: "esj-mapping-export-confirm",
+                title: t("mapping.single.htmlConfirmTitle"),
+                nativeModal: true,
+                body: [
+                    el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;" }, [
+                        el("label", { for: id, style: "margin:0;" }, [t("mapping.single.htmlMode")]),
+                        mode
+                    ]),
+                    note
+                ],
+                cancel: { text: t("mapping.export.back") },
+                confirm: { id: "esj-mapping-export-continue", text: t("mapping.single.htmlTitle") }
+            }
+        )
+    );
 }
