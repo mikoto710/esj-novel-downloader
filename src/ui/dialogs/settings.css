@@ -33,7 +33,8 @@
     gap: 8px;
 }
 
-.esj-settings-body {
+.esj-settings-body,
+.esj-font-body {
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
@@ -96,7 +97,8 @@
     font-size: 12px;
 }
 
-.esj-settings-action-button {
+.esj-settings-action-button,
+.esj-font-button {
     min-height: 32px;
     padding: 5px 8px;
     border: 1px solid var(--settings-border);
@@ -157,6 +159,104 @@
 
 .esj-settings-version {
     margin-top: 8px;
+}
+
+#esj-font-settings {
+    inset: 0;
+    width: min(448px, calc(100vw - 20px));
+    max-width: none;
+    margin: auto;
+}
+
+#esj-font-settings[open] {
+    display: flex;
+    flex-direction: column;
+    visibility: visible;
+}
+
+#esj-settings:has(#esj-font-settings[open]) {
+    visibility: hidden;
+}
+
+#esj-font-settings:modal {
+    overscroll-behavior: contain;
+}
+
+#esj-font-settings::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgb(0 0 0 / 30%);
+}
+
+#esj-font-settings .esj-common-header {
+    cursor: default;
+}
+
+#esj-font-settings h1 {
+    margin: 0;
+    color: inherit;
+    font-size: inherit;
+    font-weight: bold;
+}
+
+.esj-font-body {
+    padding: 14px clamp(12px, 4vw, 22px);
+}
+
+.esj-font-modes {
+    min-width: 0;
+    padding: 0;
+    border: none;
+    margin: 0;
+}
+
+.esj-font-modes legend,
+.esj-font-library h2 {
+    width: auto;
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.esj-font-modes label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    min-height: 32px;
+    cursor: pointer;
+}
+
+.esj-font-library {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--settings-border);
+}
+
+.esj-font-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 7px;
+}
+
+.esj-font-notice {
+    margin: 0;
+    color: var(--settings-soft-text);
+    font-size: 13px;
+}
+
+.esj-font-notice:not(:empty) {
+    margin-top: 6px;
+}
+
+.esj-font-footer {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    margin: 0;
+    padding: 8px 14px;
+    border-top: 1px solid var(--settings-border);
 }
 
 @media (prefers-color-scheme: dark) {

@@ -10,7 +10,8 @@ import {
     getEpubTagPageSetting,
     setEpubTagPageSetting,
     getInterfaceLocalePreference,
-    setInterfaceLocalePreference
+    setInterfaceLocalePreference,
+    getMappingExportMode
 } from "../../storage/settings";
 import { isInterfaceLocalePreference, type InterfaceLocalePreference, type LocaleKey } from "../../locale/catalog";
 import { listActiveBookDownloadLocks } from "../../storage/book-lock";
@@ -22,6 +23,7 @@ import { createCommonHeader, createConfirmationPopup, showDecisionDialog } from 
 import { createCacheManagerPopup } from "./cache-manager";
 import { createDownloadHistoryPopup } from "./download-history";
 import { createDiagnosticPopup } from "./diagnostics";
+import { showFontSettings } from "./font-settings";
 import { showMessagePopup } from "./message";
 
 const SETTINGS_ROW_CLASS = "esj-settings-row";
@@ -366,37 +368,9 @@ export function createSettingsPanel(): void {
         })
     );
 
-    // 缓存、历史与诊断继续交由各自窗口管理
-    const cacheButton = bindInterfaceText(
-        el("button", {
-            className: "esj-settings-action-button esj-cache-manager-trigger",
-            type: "button",
-            onclick: () => {
-                removeElement(popup);
-                createCacheManagerPopup();
-            }
-        }),
-        "settings.cache"
-    );
-    const historyButton = bindInterfaceText(
-        el("button", {
-            className: "esj-settings-action-button",
-            type: "button",
-            onclick: () => {
-                removeElement(popup);
-                createDownloadHistoryPopup();
-            }
-        }),
-        "settings.history"
-    );
-    const diagnosticButton = bindInterfaceText(
-        el("button", {
-            className: "esj-settings-action-button",
-            type: "button",
-            onclick: () => createDiagnosticPopup()
-        }),
-        "settings.diagnosticsButton"
-    );
+    // 管理入口的说明随界面语言刷新，字体默认方式还会在子窗保存时立即更新
+    let mappingMode = getMappingExportMode();
+    const mappingDescription = settingsDescription(`settings.font.summary.${mappingMode}`);
 
     // 设置正文独立滚动，标题始终可见
     const body = el("div", { className: "esj-settings-body" }, [
@@ -405,13 +379,42 @@ export function createSettingsPanel(): void {
         rowImage,
         rowEpubTagPage,
         createChapterCompatibilityRow(),
-        createManagementRow("settings.cache", settingsDescription("settings.cacheDescription"), cacheButton),
-        createManagementRow("settings.history", settingsDescription("settings.historyDescription"), historyButton),
+
+        // 字体设置在主窗内打开，其他管理入口接管当前窗口
+        createManagementRow("settings.font", mappingDescription, "settings.font.button", {
+            id: "esj-font-settings-button",
+            "aria-haspopup": "dialog",
+            onclick: () =>
+                showFontSettings(popup, mappingMode, (value) => {
+                    mappingMode = value;
+                    bindInterfaceText(mappingDescription, `settings.font.summary.${value}`);
+                })
+        }),
+        createManagementRow("settings.cache", settingsDescription("settings.cacheDescription"), "settings.cache", {
+            className: "esj-cache-manager-trigger",
+            onclick: () => {
+                removeElement(popup);
+                createCacheManagerPopup();
+            }
+        }),
+        createManagementRow(
+            "settings.history",
+            settingsDescription("settings.historyDescription"),
+            "settings.history",
+            {
+                onclick: () => {
+                    removeElement(popup);
+                    createDownloadHistoryPopup();
+                }
+            }
+        ),
         createManagementRow(
             "settings.diagnostics",
             settingsDescription("settings.diagnosticsDescription"),
-            diagnosticButton
+            "settings.diagnosticsButton",
+            { onclick: createDiagnosticPopup }
         ),
+
         createRelatedLinks(installedVersion)
     ]);
 
@@ -430,7 +433,7 @@ export function createSettingsPanel(): void {
     acquirePageActionGroupLockForPopup(popup);
     enableDrag(popup, ".esj-common-header");
     popup.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
+        if (event.key === "Escape" && !popup.querySelector("dialog[open]")) {
             closeAction();
         }
     });
@@ -443,7 +446,14 @@ function settingsDescription(key: LocaleKey): HTMLElement {
     return bindInterfaceText(el("div", { className: "esj-settings-description" }), key);
 }
 
-function createManagementRow(title: LocaleKey, description: HTMLElement, button: HTMLElement): HTMLElement {
+function createManagementRow(
+    title: LocaleKey,
+    description: HTMLElement,
+    buttonLabel: LocaleKey,
+    attributes: Record<string, unknown>
+): HTMLElement {
+    const button = bindInterfaceText(el("button", { type: "button", ...attributes }), buttonLabel);
+    button.classList.add("esj-settings-action-button");
     return el("div", { className: "esj-settings-row esj-settings-action" }, [
         el("div", {}, [bindInterfaceText(el("div"), title), description]),
         button

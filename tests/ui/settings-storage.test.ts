@@ -2,11 +2,38 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as locks from "../../src/storage/book-lock";
+import * as glyphLibrary from "../../src/storage/glyph-library";
 import { state } from "../../src/app/page-session";
 import { createSettingsPanel } from "../../src/ui/dialogs/settings";
 import { fullCleanup } from "../../src/ui/dom";
+import { getMappingExportMode, setInterfaceLocalePreference } from "../../src/storage/settings";
 import { createCachedData } from "../support";
 import { getUserscriptApiMocks } from "../support/gm";
+
+it("saves the selected default from font settings and reflects it after returning", async () => {
+    setInterfaceLocalePreference("zh-CN");
+    vi.spyOn(glyphLibrary, "getInstalledGlyphLibrary").mockResolvedValue(null);
+    try {
+        expect(getMappingExportMode()).toBe("embed");
+        createSettingsPanel();
+        document.querySelector<HTMLButtonElement>("#esj-font-settings-button")!.click();
+        const dialog = document.querySelector<HTMLDialogElement>("#esj-font-settings")!;
+        expect(dialog.open).toBe(true);
+        await vi.waitFor(() => expect(dialog.textContent).toContain("未下载"));
+        dialog.querySelector<HTMLInputElement>('input[value="restore"]')!.click();
+        expect(getMappingExportMode()).toBe("restore");
+
+        dialog.close();
+        expect(document.querySelector("#esj-font-settings")).toBeNull();
+        expect(document.querySelector("#esj-settings")?.textContent).toContain("还原为文字");
+
+        fullCleanup();
+        createSettingsPanel();
+        expect(document.querySelector("#esj-settings")?.textContent).toContain("还原为文字");
+    } finally {
+        fullCleanup();
+    }
+});
 
 describe("settings storage failures", () => {
     beforeEach(() => {
