@@ -25,7 +25,7 @@
 
 ## 测试数据与隐私
 
-测试使用合成数据与模拟 API，不访问实时站点、网络或生产 IndexedDB。不要提交完整小说正文、章节 HTML、认证信息、二进制或编码资源、原始缓存及未清理调用栈。分享诊断记录前确认书名、链接和失败章节信息可以公开。
+测试使用合成数据与模拟 API，不访问实时站点、网络或生产 IndexedDB。不要提交完整小说正文、站点章节 HTML、认证信息、原站二进制或编码资源、原始缓存及未清理调用栈。分享诊断记录前确认书名、链接和失败章节信息可以公开。
 
 ## 提交信息与发布
 
@@ -40,5 +40,5 @@ docs: clarify contribution workflow
 
 - 普通改动不修改版本，不提交 `dist/`；版本、标签、推送与发布由维护者明确授权。
 - `alpha`、`beta`、`rc` 从 `dev` 发布，稳定版从 `main` 发布。标签必须与 `package.json` 版本一致，并位于对应分支。
-- 发布资源从标签源码重新构建。当前发布验收使用 Chrome + Tampermonkey。
+- 准备新版本时按[字库维护说明](resources/README.md#构建发行字库)更新发行信息。Release 先重建并校验字库 ZIP，再构建 userscript，将两者上传到同一标签。用 Chrome + Tampermonkey 检查脚本安装和字库下载。
 - 项目开发、审查、回归与发布检查统一使用 [`esj-downloader-dev`](.codex/skills/esj-downloader-dev/SKILL.md)。修改该 skill 后校验结构并同步 `agents/openai.yaml`；默认格式检查不含 `.codex/skills`，需显式检查改动的 Markdown / YAML。

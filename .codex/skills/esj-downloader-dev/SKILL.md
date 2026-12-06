@@ -11,12 +11,14 @@ Read [代码与注释](../../../CONTRIBUTING.md#代码与注释) before source, 
 
 Commit, push, version, tag, release, and committing `dist/` each need authorization. Continue operations already authorized.
 
+For script changes use the regular build. For glyph index, decoder, bundled dependency or license changes, follow [glyph library maintenance](../../../resources/README.md#构建发行字库) to regenerate the pinned release metadata.
+
 ## Release tasks
 
 1. Establish the exact candidate, clean worktree, package/lockfile version, and relevant remote state. Read `.github/workflows/release.yml`, `script-meta.js`, and `rollup.config.js` to verify tag policy and artifact provenance. A future tag need not exist during assessment.
-2. Run `npm run build` and `npm run test:stress`, plus applicable real-page, migration, and exported-file checks from the testing guide. Chrome + Tampermonkey is the active release combination. Record only verified combinations.
+2. Rebuild the glyph ZIP against the candidate's pinned metadata with `npm run build:glyph -- --check`. Then run `npm run build` and `npm run test:stress`, plus applicable real-page, migration, and exported-file checks from the testing guide. Chrome + Tampermonkey is the active release combination. Record only verified combinations.
 3. Report readiness with evidence and unresolved gates. Missing applicable acceptance remains a blocker; assessment does not authorize implementation or publication.
-4. For authorized publication, inspect existing runs/releases before retrying. Pushing a `v*` tag triggers release creation. After publication, verify tag SHA/ancestry, workflow outcome, prerelease status, and uploaded userscript header/content against the candidate. Report installation or upgrade checks separately.
+4. For authorized publication, inspect existing runs/releases before retrying. Pushing a `v*` tag triggers release creation. After publication, verify tag SHA/ancestry, workflow outcome, prerelease status, userscript header/content, and the same-tag glyph ZIP's size and SHA-256 against the candidate. Report installation or upgrade checks separately.
 
 ## Skill maintenance and delivery
 
