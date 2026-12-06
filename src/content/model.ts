@@ -14,7 +14,7 @@ export interface Chapter {
     txtSegment: string;
     images?: ChapterImage[];
     imageErrors?: number;
-    // 字体必须与产生该映射正文的章节原子保存；仅用于临时视觉还原，不代表正文 Unicode 已恢复
+    // 缓存将原始正文与本章字体一并保存，导出时可嵌入字体或另行生成还原文字
     mappingFont?: ChapterMappingFont;
 }
 

@@ -126,7 +126,7 @@ function decodeCssDataUrl(value: string): string {
     return new TextDecoder().decode(parsed.bytes);
 }
 
-function getFirstFontFamily(value: string): string {
+export function getFirstFontFamily(value: string): string {
     const family = value.split(",", 1)[0]?.trim() || "";
     return family.replace(/^(['"])(.*)\1$/, "$2").trim();
 }
@@ -459,12 +459,9 @@ export async function normalizeChapterMappingFont(
 }
 
 /**
- * 为已规范化并校验的章节生成受控字体绑定，不重新验证字体字节
+ * 打开本章已校验的字体及其绑定区段，供嵌入与还原共用
  */
-export function prepareChapterMappingExport(
-    chapter: Chapter,
-    chapterIndex: number
-): PreparedChapterMappingExport | null {
+export function openChapterMapping(chapter: Chapter, chapterIndex: number) {
     const font = chapter.mappingFont;
     if (!font) {
         if (chapter.content.includes("data:text/css") || /font-family\s*:\s*['"]?\d+/i.test(chapter.content)) {
@@ -499,8 +496,22 @@ export function prepareChapterMappingExport(
         throw new MappingFontError("structure-invalid", "export-unvalidated-style", { chapter: chapterIndex + 1 });
     }
 
+    return { template, section: mappedSections[0], font };
+}
+
+/**
+ * 为本章生成独立的字体名称并保留绑定正文
+ */
+export function prepareChapterMappingExport(
+    chapter: Chapter,
+    chapterIndex: number
+): PreparedChapterMappingExport | null {
+    const mapping = openChapterMapping(chapter, chapterIndex);
+    if (!mapping) {
+        return null;
+    }
+    const { template, section: mappedSection, font } = mapping;
     const fontFamily = `esj-mapped-${chapterIndex + 1}-${font.sha256.slice(0, 12)}`;
-    const mappedSection = mappedSections[0];
     mappedSection.style.fontFamily = `'${fontFamily}', sans-serif`;
 
     // 显式继承章节的映射字体，避免原站样式为段落指定其他字体而导致乱码

@@ -1,57 +1,11 @@
 import type { Chapter } from "../content/model";
 import type { ChapterFetcherPort, ChapterPageFailureCode, DownloadTask } from "../download/contracts";
 import { extractEncryptedFontUrl, normalizeChapterMappingFont } from "../content/mapping-font";
-import { isReadingElement } from "../content/reading-markup";
+import { readChapterText } from "../content/reading-markup";
 import { fetchPageText, fetchWithTimeout } from "../browser/request";
 import { processHtmlImages, type ImageProcessingFailure } from "./images";
 import { RequestGate } from "./request-gate";
 import { isCurrentSiteChapter } from "./routes";
-
-const TEXT_BLOCKS = new Set(
-    "ADDRESS ARTICLE ASIDE BLOCKQUOTE DD DETAILS DIV DL DT FIGCAPTION FIGURE FOOTER H1 H2 H3 H4 H5 H6 HEADER HR LI MAIN NAV OL P PRE SECTION SUMMARY TABLE TD TH TR UL".split(
-        " "
-    )
-);
-
-function readChapterText(body: HTMLElement, title: string): string {
-    const lines: string[] = [];
-    let line = "";
-
-    function endLine(explicit = false) {
-        if (explicit || line.trim()) {
-            lines.push(line.trim());
-        }
-        line = "";
-    }
-
-    function visit(node: Node) {
-        if (node.nodeType === Node.TEXT_NODE) {
-            line += node.textContent?.replace(/[\t\n\f\r ]+/g, " ") || "";
-        } else if (isReadingElement(node) && !node.hidden) {
-            const tag = node.tagName;
-            if (tag === "BR") {
-                endLine(true);
-                return;
-            }
-            const block = TEXT_BLOCKS.has(tag);
-            if (block) {
-                endLine();
-            }
-            node.childNodes.forEach(visit);
-            if (block) {
-                endLine();
-            }
-        }
-    }
-
-    body.childNodes.forEach(visit);
-    endLine();
-    const first = lines.findIndex(Boolean);
-    if (first >= 0 && lines[first] === title.trim()) {
-        lines.splice(first, 1);
-    }
-    return lines.join("\n").trim();
-}
 
 /**
  * 解析章节 HTML 的标题、作者和正文，书名沿用当前页面标题
