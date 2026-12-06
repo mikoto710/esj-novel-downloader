@@ -1,0 +1,184 @@
+.esj-settings-window {
+    --settings-bg: #fff;
+    --settings-text: #243746;
+    --settings-soft-text: #516573;
+    --settings-border: #d6dfe4;
+    --settings-blue: #12638b;
+    --settings-button: #eaf4f9;
+    box-sizing: border-box;
+    position: fixed;
+    width: min(400px, calc(100vw - 20px));
+    max-height: calc(100dvh - 20px);
+    padding: 0;
+    background: var(--settings-bg);
+    color: var(--settings-text);
+    border: 1px solid var(--settings-border);
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgb(0 0 0 / 15%);
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+#esj-settings {
+    display: flex;
+    flex-direction: column;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 999999;
+}
+
+.esj-settings-window .esj-common-header {
+    flex: none;
+    gap: 8px;
+}
+
+.esj-settings-body {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.esj-settings-body {
+    padding: 8px clamp(12px, 3vw, 18px) 12px;
+}
+
+.esj-settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 38px;
+    padding: 6px 0;
+}
+
+.esj-settings-row :is(label, p) {
+    margin: 0;
+}
+
+.esj-settings-row select,
+.esj-settings-row input[type="number"] {
+    padding: 4px 6px;
+    border: 1px solid var(--settings-border);
+    border-radius: 4px;
+    background: var(--settings-bg);
+    color: var(--settings-text);
+}
+
+.esj-settings-row input[type="number"] {
+    width: 60px;
+    text-align: center;
+}
+
+.esj-settings-row select {
+    max-width: 62%;
+}
+
+.esj-settings-row .esj-switch {
+    flex-shrink: 0;
+}
+
+.esj-settings-window :focus-visible,
+.esj-settings-window .esj-switch:has(:focus-visible) {
+    outline: 2px solid var(--settings-blue);
+    outline-offset: 2px;
+}
+
+.esj-settings-action {
+    gap: 14px;
+    min-height: 51px;
+    border-top: 1px solid var(--settings-border);
+}
+
+.esj-settings-description {
+    margin: 2px 0 0;
+    color: var(--settings-soft-text);
+    font-size: 12px;
+}
+
+.esj-settings-action-button {
+    min-height: 32px;
+    padding: 5px 8px;
+    border: 1px solid var(--settings-border);
+    border-radius: 4px;
+    color: var(--settings-blue);
+    background: var(--settings-button);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.esj-settings-action-button {
+    flex: 0 0 92px;
+}
+
+.esj-settings-links {
+    margin-top: 3px;
+    padding-top: 10px;
+    border-top: 1px solid var(--settings-border);
+    text-align: center;
+}
+
+.esj-settings-links-title {
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+.esj-settings-site-links {
+    display: flex;
+    gap: 8px;
+}
+
+.esj-settings-links a {
+    flex: 1;
+    display: block;
+    padding: 7px 6px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.esj-settings-links .esj-settings-github {
+    color: #fff;
+    background: #24292f;
+}
+
+.esj-settings-links .esj-settings-greasyfork {
+    color: #fff;
+    background: #8b1a1a;
+}
+
+.esj-settings-links .esj-settings-feedback {
+    margin-top: 8px;
+    color: var(--settings-text);
+    background: var(--settings-button);
+    border: 1px solid var(--settings-border);
+}
+
+.esj-settings-version {
+    margin-top: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+    .esj-settings-window {
+        color-scheme: dark;
+        --settings-bg: #191c1e;
+        --settings-text: #e8e7e3;
+        --settings-soft-text: #b2b6b8;
+        --settings-border: #485158;
+        --settings-blue: #90d7fa;
+        --settings-button: #293137;
+    }
+
+    .esj-settings-window .esj-common-header {
+        background: #216f97 !important;
+    }
+
+    .esj-settings-window .esj-slider {
+        background: #586066;
+    }
+
+    .esj-settings-window input:checked + .esj-slider {
+        background: #2586b3;
+    }
+}

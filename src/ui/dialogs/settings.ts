@@ -12,7 +12,7 @@ import {
     getInterfaceLocalePreference,
     setInterfaceLocalePreference
 } from "../../storage/settings";
-import { isInterfaceLocalePreference, type InterfaceLocalePreference } from "../../locale/catalog";
+import { isInterfaceLocalePreference, type InterfaceLocalePreference, type LocaleKey } from "../../locale/catalog";
 import { listActiveBookDownloadLocks } from "../../storage/book-lock";
 import { fullCleanup, enableDrag, el, removeElement } from "../dom";
 import { log } from "../../ui/log-view";
@@ -24,7 +24,7 @@ import { createDownloadHistoryPopup } from "./download-history";
 import { createDiagnosticPopup } from "./diagnostics";
 import { showMessagePopup } from "./message";
 
-const SETTINGS_ROW_STYLE = "display:flex; align-items:center; justify-content:space-between;";
+const SETTINGS_ROW_CLASS = "esj-settings-row";
 
 function reportSettingsStorageFailure(error: unknown): void {
     console.error("设置读写失败", error);
@@ -83,7 +83,6 @@ function createInterfaceLanguageRow(initialPreference: InterfaceLocalePreference
             "select",
             {
                 id: "esj-interface-language",
-                style: "min-width: 150px; padding: 6px; border: 1px solid #ccc; border-radius: 4px;",
                 onchange: changeInterfaceLanguage
             },
             [
@@ -105,8 +104,8 @@ function createInterfaceLanguageRow(initialPreference: InterfaceLocalePreference
         "settings.interfaceLanguage"
     );
 
-    return el("div", { style: SETTINGS_ROW_STYLE }, [
-        bindInterfaceText(el("label", { style: "color: #333;" }), "settings.interfaceLanguage"),
+    return el("div", { className: SETTINGS_ROW_CLASS }, [
+        bindInterfaceText(el("label", { for: "esj-interface-language" }), "settings.interfaceLanguage"),
         interfaceLocaleSelect
     ]);
 }
@@ -130,12 +129,9 @@ function createChapterCompatibilityRow(): HTMLElement {
         }
     };
 
-    return el("div", { style: SETTINGS_ROW_STYLE }, [
-        bindInterfaceText(el("label", { for: id, style: "color: #333; margin: 0;" }), "settings.chapterRequestMode"),
-        el("label", { className: "esj-switch", style: "margin: 0;" }, [
-            checkbox,
-            el("span", { className: "esj-slider" })
-        ])
+    return el("div", { className: SETTINGS_ROW_CLASS }, [
+        bindInterfaceText(el("label", { for: id }), "settings.chapterRequestMode"),
+        el("label", { className: "esj-switch" }, [checkbox, el("span", { className: "esj-slider" })])
     ]);
 }
 
@@ -197,13 +193,12 @@ function createConcurrencyRow(initialConcurrency: number): HTMLElement {
         min: 1,
         max: 10,
         value: currentConcurrency,
-        style: "width: 60px; padding: 6px; border: 1px solid #ccc; border-radius: 4px; text-align: center;",
         oninput: changeConcurrency,
         onblur: restoreEmptyConcurrency
     });
 
-    return el("div", { style: SETTINGS_ROW_STYLE }, [
-        bindInterfaceText(el("label", { style: "color: #333;" }), "settings.concurrency", { max: 10 }),
+    return el("div", { className: SETTINGS_ROW_CLASS }, [
+        bindInterfaceText(el("label", { for: inputConcurrency.id }), "settings.concurrency", { max: 10 }),
         inputConcurrency
     ]);
 }
@@ -254,6 +249,8 @@ function createImageDownloadRow(initiallyEnabled: boolean): HTMLElement {
     const checkboxInput = el("input", {
         id: "esj-settings-images",
         type: "checkbox",
+        role: "switch",
+        "aria-describedby": "esj-settings-image-description",
         checked: isImageEnabled,
         onchange: changeImageDownloadSetting
     });
@@ -263,11 +260,11 @@ function createImageDownloadRow(initiallyEnabled: boolean): HTMLElement {
         el("span", { className: "esj-slider" })
     ]);
 
-    return el("div", { style: SETTINGS_ROW_STYLE }, [
+    return el("div", { className: SETTINGS_ROW_CLASS }, [
         el("div", {}, [
-            bindInterfaceText(el("label", { style: "color: #333;" }), "settings.imageDownload"),
+            bindInterfaceText(el("label", { for: checkboxInput.id }), "settings.imageDownload"),
             bindInterfaceText(
-                el("div", { style: "font-size:12px; color:#999; margin-top: 2px;" }),
+                el("div", { id: "esj-settings-image-description", className: "esj-settings-description" }),
                 "settings.imageDownloadDescription"
             )
         ]),
@@ -306,6 +303,8 @@ function createEpubTagPageRow(initiallyEnabled: boolean): HTMLElement {
     const checkboxEpubTagPage = el("input", {
         id: "esj-settings-epub-tag-page",
         type: "checkbox",
+        role: "switch",
+        "aria-describedby": "esj-settings-epub-description",
         checked: isEpubTagPageEnabled,
         onchange: changeEpubTagPageSetting
     });
@@ -315,11 +314,11 @@ function createEpubTagPageRow(initiallyEnabled: boolean): HTMLElement {
         el("span", { className: "esj-slider" })
     ]);
 
-    return el("div", { style: SETTINGS_ROW_STYLE }, [
+    return el("div", { className: SETTINGS_ROW_CLASS }, [
         el("div", {}, [
-            bindInterfaceText(el("label", { style: "color: #333;" }), "settings.epubTagPage"),
+            bindInterfaceText(el("label", { for: checkboxEpubTagPage.id }), "settings.epubTagPage"),
             bindInterfaceText(
-                el("div", { style: "font-size:12px; color:#999; margin-top: 2px;" }),
+                el("div", { id: "esj-settings-epub-description", className: "esj-settings-description" }),
                 "settings.epubTagPageDescription"
             )
         ]),
@@ -331,17 +330,18 @@ function createEpubTagPageRow(initiallyEnabled: boolean): HTMLElement {
  * 创建设置面板弹窗
  */
 export function createSettingsPanel(): void {
+    const opener = document.activeElement?.closest<HTMLButtonElement>(".esj-settings-trigger");
     fullCleanup();
 
     const closeAction = () => {
         removeElement(popup);
+        opener?.focus({ preventScroll: true });
     };
 
     const header = createCommonHeader(`⚙️ ${t("settings.title")}`, closeAction);
-    const settingsHeaderLabel = header.querySelector("span");
-    if (settingsHeaderLabel instanceof HTMLElement) {
-        settingsHeaderLabel.replaceChildren("⚙️ ", bindInterfaceText(el("span"), "settings.title"));
-    }
+    const heading = header.querySelector("span")!;
+    heading.id = "esj-settings-title";
+    heading.replaceChildren("⚙️ ", bindInterfaceText(el("span"), "settings.title"));
     const installedVersion =
         typeof GM_info !== "undefined" && GM_info.script?.version?.trim()
             ? `v${GM_info.script.version.trim()}`
@@ -366,140 +366,62 @@ export function createSettingsPanel(): void {
         })
     );
 
-    const createDivider = () => el("hr", { style: "margin: 15px 0; border: 0; border-top: 1px solid #eee;" });
-
-    // 子面板接管页面操作锁；诊断入口由诊断窗口自身关闭设置面板
-    const btnCacheManager = el(
-        "button",
-        {
-            className: "btn btn-primary btn-sm esj-cache-manager-trigger",
-            style: "color: white; min-width: 110px;",
+    // 缓存、历史与诊断继续交由各自窗口管理
+    const cacheButton = bindInterfaceText(
+        el("button", {
+            className: "esj-settings-action-button esj-cache-manager-trigger",
+            type: "button",
             onclick: () => {
                 removeElement(popup);
                 createCacheManagerPopup();
             }
-        },
-        [bindInterfaceText(el("span"), "settings.cache")]
+        }),
+        "settings.cache"
     );
-
-    const btnDownloadHistory = el(
-        "button",
-        {
-            className: "btn btn-primary btn-sm",
-            style: "color:white;min-width:110px;",
+    const historyButton = bindInterfaceText(
+        el("button", {
+            className: "esj-settings-action-button",
+            type: "button",
             onclick: () => {
                 removeElement(popup);
                 createDownloadHistoryPopup();
             }
-        },
-        [bindInterfaceText(el("span"), "settings.history")]
+        }),
+        "settings.history"
     );
-
-    const btnDiagnostics = el(
-        "button",
-        {
-            className: "btn btn-primary btn-sm",
-            style: "color:white;min-width:110px;",
+    const diagnosticButton = bindInterfaceText(
+        el("button", {
+            className: "esj-settings-action-button",
+            type: "button",
             onclick: () => createDiagnosticPopup()
-        },
-        [bindInterfaceText(el("span"), "settings.diagnosticsButton")]
+        }),
+        "settings.diagnosticsButton"
     );
-
-    const rowCache = el("div", { style: SETTINGS_ROW_STYLE }, [
-        bindInterfaceText(el("label", { style: "color: #333;" }), "settings.cache"),
-        btnCacheManager
-    ]);
-
-    const rowHistory = el("div", { style: SETTINGS_ROW_STYLE }, [
-        bindInterfaceText(el("label", { style: "color:#333;" }), "settings.history"),
-        btnDownloadHistory
-    ]);
-
-    const rowDiagnostics = el("div", { style: SETTINGS_ROW_STYLE }, [
-        el("div", {}, [
-            bindInterfaceText(el("label", { style: "color:#333;" }), "settings.diagnostics"),
-            bindInterfaceText(
-                el("div", { style: "font-size:12px;color:#999;margin-top:2px;" }),
-                "settings.diagnosticsDescription"
-            )
-        ]),
-        btnDiagnostics
-    ]);
-
-    // 外部项目链接和当前脚本版本集中放在面板末尾
-    const relatedLinkStyle =
-        "flex:1;display:block;padding:8px 6px;border-radius:6px;text-align:center;text-decoration:none;font-size:12px;font-weight:bold;";
-    const btnGithub = el(
-        "a",
-        {
-            href: "https://github.com/mikoto710/esj-novel-downloader",
-            target: "_blank",
-            rel: "noopener noreferrer",
-            style: relatedLinkStyle + "background:#24292f;color:#fff;"
-        },
-        [bindInterfaceText(el("span"), "settings.github")]
-    );
-    const btnGreasyFork = el(
-        "a",
-        {
-            href: "https://greasyfork.org/zh-CN/scripts/562046-esjzone-%E5%85%A8%E6%9C%AC%E4%B8%8B%E8%BD%BD",
-            target: "_blank",
-            rel: "noopener noreferrer",
-            style: relatedLinkStyle + "background:#8b1a1a;color:#fff;"
-        },
-        [bindInterfaceText(el("span"), "settings.greasyFork")]
-    );
-    const btnIssue = el(
-        "a",
-        {
-            href: "https://github.com/mikoto710/esj-novel-downloader/issues",
-            target: "_blank",
-            rel: "noopener noreferrer",
-            style: relatedLinkStyle + "margin-top:8px;background:#f6f8fa;border:1px solid #d0d7de;color:#24292f;"
-        },
-        [bindInterfaceText(el("span"), "settings.feedback")]
-    );
-    const relatedLinks = el("div", { style: "text-align:center;" }, [
-        bindInterfaceText(
-            el("div", { style: "color:#333;font-weight:bold;margin-bottom:8px;" }),
-            "settings.relatedLinks"
-        ),
-        el("div", { style: "display:flex;gap:8px;" }, [btnGithub, btnGreasyFork]),
-        btnIssue,
-        el("div", { style: "margin-top:12px;color:#999;font-size:12px;" }, [
-            `ESJ Novel Downloader · ${installedVersion}`
-        ])
-    ]);
 
     // 设置正文独立滚动，标题始终可见
-    const body = el("div", { style: "padding:25px 20px;font-size:14px;overflow:auto;min-height:0;" }, [
-        // 下载和界面选项
+    const body = el("div", { className: "esj-settings-body" }, [
         rowConcurrency,
-        createDivider(),
         rowInterfaceLanguage,
-        createDivider(),
         rowImage,
-        createDivider(),
         rowEpubTagPage,
-        createDivider(),
         createChapterCompatibilityRow(),
-        createDivider(),
-
-        // 缓存、历史和诊断管理入口
-        rowCache,
-        createDivider(),
-        rowHistory,
-        createDivider(),
-        rowDiagnostics,
-        createDivider(),
-        relatedLinks
+        createManagementRow("settings.cache", settingsDescription("settings.cacheDescription"), cacheButton),
+        createManagementRow("settings.history", settingsDescription("settings.historyDescription"), historyButton),
+        createManagementRow(
+            "settings.diagnostics",
+            settingsDescription("settings.diagnosticsDescription"),
+            diagnosticButton
+        ),
+        createRelatedLinks(installedVersion)
     ]);
 
     const popup = el(
         "div",
         {
             id: "esj-settings",
-            style: "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:320px;max-height:calc(100vh - 32px);background:#fff;border:1px solid #ccc;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,0.15);z-index:999999;display:flex;flex-direction:column;"
+            className: "esj-settings-window",
+            role: "dialog",
+            "aria-labelledby": heading.id
         },
         [header, body]
     );
@@ -507,4 +429,45 @@ export function createSettingsPanel(): void {
     document.body.appendChild(popup);
     acquirePageActionGroupLockForPopup(popup);
     enableDrag(popup, ".esj-common-header");
+    popup.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            closeAction();
+        }
+    });
+    if (opener) {
+        header.querySelector("button")?.focus();
+    }
+}
+
+function settingsDescription(key: LocaleKey): HTMLElement {
+    return bindInterfaceText(el("div", { className: "esj-settings-description" }), key);
+}
+
+function createManagementRow(title: LocaleKey, description: HTMLElement, button: HTMLElement): HTMLElement {
+    return el("div", { className: "esj-settings-row esj-settings-action" }, [
+        el("div", {}, [bindInterfaceText(el("div"), title), description]),
+        button
+    ]);
+}
+
+function createRelatedLinks(installedVersion: string): HTMLElement {
+    function link(href: string, className: string, label: LocaleKey): HTMLElement {
+        return bindInterfaceText(el("a", { href, target: "_blank", rel: "noopener noreferrer", className }), label);
+    }
+
+    return el("div", { className: "esj-settings-links" }, [
+        bindInterfaceText(el("div", { className: "esj-settings-links-title" }), "settings.relatedLinks"),
+        el("div", { className: "esj-settings-site-links" }, [
+            link("https://github.com/mikoto710/esj-novel-downloader", "esj-settings-github", "settings.github"),
+            link(
+                "https://greasyfork.org/zh-CN/scripts/562046-esjzone-%E5%85%A8%E6%9C%AC%E4%B8%8B%E8%BD%BD",
+                "esj-settings-greasyfork",
+                "settings.greasyFork"
+            )
+        ]),
+        link("https://github.com/mikoto710/esj-novel-downloader/issues", "esj-settings-feedback", "settings.feedback"),
+        el("div", { className: "esj-settings-description esj-settings-version" }, [
+            `ESJ Novel Downloader · ${installedVersion}`
+        ])
+    ]);
 }
