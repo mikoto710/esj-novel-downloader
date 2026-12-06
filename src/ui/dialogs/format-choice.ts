@@ -1,8 +1,7 @@
 import { formatSelectionSummary, isPartialSelectionSummary } from "../messages/selection";
 import {
-    exportBookTxt,
-    exportBookRich,
-    getExportCapabilities,
+    exportBook,
+    getBookFontOptions,
     type CachedData,
     type ExportFormat,
     type ExportFailureStage
@@ -14,15 +13,8 @@ import { acquirePageActionGroupLockForPopup } from "../page-action-lock";
 import { subscribeInterfaceLocaleChange, t } from "../locale";
 import { createCommonHeader } from "./common";
 import { showMessagePopup } from "./message";
-import { confirmMappingFontExport } from "./mapping-font";
+import { formatMappingFontBytes } from "../messages/mapping-font";
 import FORMAT_CHOICE_STYLES from "./format-choice.css?inline";
-
-function formatMappingFontBytes(bytes: number): string {
-    if (bytes < 1024 * 1024) {
-        return `${(bytes / 1024).toFixed(1)} KiB`;
-    }
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-}
 
 let disposeActiveFormatLocaleRefresh: (() => void) | null = null;
 let activeFormatView: symbol | null = null;
@@ -49,8 +41,8 @@ export function showFormatChoice(data: CachedData): void {
     const formatView = Symbol();
     activeFormatView = formatView;
 
-    const { mappingSummary, txtEnabled } = getExportCapabilities(data.chapters);
-    const hasMappedChapters = !txtEnabled;
+    const fontOptions = getBookFontOptions(data.chapters);
+    const hasMappedChapters = fontOptions.chapterCount > 0;
 
     // 关闭只释放本窗口和语言订阅，已开始的格式生成继续绑定原结果
     const closeAction = () => {
@@ -82,55 +74,50 @@ export function showFormatChoice(data: CachedData): void {
     const chapterStatus = partial
         ? el("div", { id: "esj-format-range", style: "color:#2b6f9f;font-size:12px;margin-top:4px;" })
         : el("div", { id: "esj-format-chapter-count", style: "color:#666;font-size:12px;margin-top:4px;" });
-    const mappingWarning = hasMappedChapters
-        ? el("div", {
-              id: "esj-format-mapping-warning",
-              style: "margin-top:10px;padding:10px;border:1px solid #e6a23c;background:#fff7e6;color:#8a5a00;border-radius:6px;font-size:12px;line-height:1.6;"
-          })
-        : "";
+    const mappingWarning = hasMappedChapters ? el("div", { id: "esj-format-mapping-warning" }) : null;
+    const modeSelect = mappingWarning
+        ? el("select", { id: "esj-export-font-mode", "aria-describedby": mappingWarning.id })
+        : null;
+    const modeLabel = modeSelect ? el("label", { for: modeSelect.id }) : null;
+    if (modeSelect) {
+        modeSelect.append(el("option", { value: "embed" }), el("option", { value: "restore" }));
+        modeSelect.value = fontOptions.mode;
+    }
     const infoBody = el("div", { className: "esj-format-info" }, [
         bookStatus,
         chapterStatus,
         coverStatus,
         imageStatus,
-        mappingWarning
+        mappingWarning ?? "",
+        modeSelect && modeLabel ? el("div", { className: "esj-export-mode" }, [modeLabel, modeSelect]) : ""
     ]);
 
     // 每种格式独立防重，弹窗持有的结果不跟随后续任务变化
-    const exporting = new Set<"epub" | "html">();
+    const exporting = new Set<ExportFormat>();
 
-    // TXT 无法携带映射字体；EPUB 和 HTML 在各自按钮中生成富文本产物
     const btnTxt = el("button", {
         id: "esj-txt",
-        disabled: hasMappedChapters,
-        "aria-disabled": hasMappedChapters ? "true" : "false",
-        style: `flex:1;padding:10px 0;border:1px solid #ccc;background:#f0f0f0;border-radius:6px;cursor:${hasMappedChapters ? "not-allowed" : "pointer"};font-weight:bold;color:${hasMappedChapters ? "#999" : "#333"};`,
-        onclick: hasMappedChapters ? undefined : () => exportBookTxt(data, { failed: showExportFailure })
+        ...(hasMappedChapters ? { "aria-describedby": "esj-format-recovery-note" } : {}),
+        style: "flex:1;padding:10px 0;border:1px solid #ccc;background:#f0f0f0;border-radius:6px;cursor:pointer;font-weight:bold;color:#333;",
+        onclick: () => handleDownload("txt", btnTxt)
     });
 
     const btnEpub = el("button", {
         id: "esj-epub",
         style: "flex:1;padding:10px 0;border:none;background:#2b9bd7;color:#fff;border-radius:6px;cursor:pointer;font-weight:bold;",
-        onclick: () => handleRichDownload("epub", btnEpub)
+        onclick: () => handleDownload("epub", btnEpub)
     });
 
     const btnHtml = el("button", {
         id: "esj-html",
         style: "flex:1;padding:10px 0;border:none;background:#999;color:#fff;border-radius:6px;cursor:pointer;font-weight:bold;",
-        onclick: () => handleRichDownload("html", btnHtml)
+        onclick: () => handleDownload("html", btnHtml)
     });
 
-    // 三种格式并列展示，TXT 不可用的原因另放在按钮下方
+    // 保留原有三个格式入口，仅映射章显示本次字体选择
     const footer = el("div", { className: "esj-format-actions" }, [btnTxt, btnEpub, btnHtml]);
-    const txtDisabledReason = hasMappedChapters ? el("div", { id: "esj-format-txt-disabled-reason" }) : "";
 
-    const popup = el("div", { id: "esj-format" }, [
-        el("style", {}, [FORMAT_CHOICE_STYLES]),
-        header,
-        infoBody,
-        footer,
-        txtDisabledReason
-    ]);
+    const popup = el("div", { id: "esj-format" }, [el("style", {}, [FORMAT_CHOICE_STYLES]), header, infoBody, footer]);
 
     document.body.appendChild(popup);
     acquirePageActionGroupLockForPopup(popup);
@@ -155,19 +142,31 @@ export function showFormatChoice(data: CachedData): void {
                       }`
                     : t("export.imagesNone");
         }
-        if (mappingWarning) {
-            mappingWarning.textContent = t("export.mappingWarning", {
-                count: mappingSummary.chapterCount,
-                bytes: formatMappingFontBytes(mappingSummary.fontBytes)
-            });
+        if (mappingWarning && modeSelect && modeLabel) {
+            mappingWarning.replaceChildren(
+                el("div", {}, [
+                    t("export.mappingWarning", {
+                        count: fontOptions.chapterCount,
+                        bytes: formatMappingFontBytes(fontOptions.fontBytes)
+                    })
+                ]),
+                el("div", {}, [
+                    t("export.embedNote"),
+                    el("br"),
+                    el("span", { id: "esj-format-recovery-note" }, [t("export.restoreNote")])
+                ])
+            );
+            modeLabel.textContent = t("export.fontMode");
+            modeSelect.options[0].text = t("mapping.mode.embed");
+            modeSelect.options[1].text = t("mapping.mode.restore");
         }
-        btnTxt.textContent = t(hasMappedChapters ? "export.txtDisabled" : "export.downloadTxt");
-        btnTxt.title = t(hasMappedChapters ? "export.txtBlocked" : "export.downloadTxt");
+        if (hasMappedChapters && !exporting.has("txt")) {
+            btnTxt.replaceChildren(el("span", { "aria-hidden": "true" }, ["⬇"]), " ", t("mapping.single.mappedTxt"));
+        } else {
+            btnTxt.textContent = t(exporting.has("txt") ? "export.generating" : "export.downloadTxt");
+        }
         btnEpub.textContent = t(exporting.has("epub") ? "export.generating" : "export.downloadEpub");
         btnHtml.textContent = t(exporting.has("html") ? "export.generating" : "export.downloadHtml");
-        if (txtDisabledReason instanceof HTMLElement) {
-            txtDisabledReason.textContent = t("download.export.txtDisabled");
-        }
     };
     refreshFormatChoiceText();
     const unsubscribeLocale = subscribeInterfaceLocaleChange(() => {
@@ -195,37 +194,43 @@ export function showFormatChoice(data: CachedData): void {
     }
 
     // 只锁定正在生成的格式，失败后恢复按钮供重试
-    async function handleRichDownload(format: "epub" | "html", button: HTMLButtonElement): Promise<void> {
+    async function handleDownload(format: ExportFormat, button: HTMLButtonElement): Promise<void> {
         if (exporting.has(format)) {
             return;
         }
         exporting.add(format);
         const originalBg = button.style.background;
         const oldTitle = activeExportTitle?.generated === document.title ? activeExportTitle.base : document.title;
+        let generatedEpub = false;
         try {
             button.disabled = true;
-            await exportBookRich(data, format, {
-                confirm: (format, summary) =>
-                    confirmMappingFontExport(format === "epub" ? "EPUB" : "HTML", summary, popup),
-                generating: (format) => {
-                    button.textContent = t("export.generating");
-                    if (format === "epub") {
-                        button.style.background = "#7ab8d6";
-                        if (popup.isConnected && ownsTitle()) {
-                            const generated = t("export.documentTitle", { title: oldTitle });
-                            activeExportTitle = { base: oldTitle, generated };
-                            document.title = generated;
+            await exportBook(
+                data,
+                format,
+                { ...fontOptions, mode: modeSelect?.value === "restore" ? "restore" : "embed" },
+                {
+                    generating: (format) => {
+                        button.textContent = t("export.generating");
+                        if (format === "epub") {
+                            generatedEpub = true;
+                            button.style.background = "#7ab8d6";
+                            if (popup.isConnected && ownsTitle()) {
+                                const generated = t("export.documentTitle", { title: oldTitle });
+                                activeExportTitle = { base: oldTitle, generated };
+                                document.title = generated;
+                            }
                         }
-                    }
-                    log(t(format === "epub" ? "export.log.buildEpub" : "export.log.buildHtml"));
+                        log(t(format === "epub" ? "export.log.buildEpub" : "export.log.buildHtml"));
+                    },
+                    failed: showExportFailure
                 },
-                failed: showExportFailure
-            });
+                popup
+            );
         } finally {
             exporting.delete(format);
             button.disabled = false;
             button.style.background = originalBg;
-            if (format === "epub" && ownsTitle()) {
+            if (generatedEpub && ownsTitle()) {
                 // 旧弹窗后台生成结束时，不覆盖后来任务或格式窗口的标题
                 document.title = oldTitle;
                 activeExportTitle = null;

@@ -3,7 +3,7 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 420px;
+    width: 408px;
     max-width: calc(100vw - 24px);
     max-height: calc(100dvh - 24px);
     box-sizing: border-box;
@@ -18,13 +18,12 @@
 }
 
 #esj-format .esj-common-header,
-#esj-format .esj-format-actions,
-#esj-format #esj-format-txt-disabled-reason {
+#esj-format .esj-format-actions {
     flex-shrink: 0;
 }
 
 #esj-format .esj-format-info {
-    padding: 20px;
+    padding: 12px 16px 9px;
     font-size: 14px;
     line-height: 1.5;
     min-height: 0;
@@ -34,14 +33,48 @@
 
 #esj-format .esj-format-actions {
     display: flex;
-    gap: 15px;
+    gap: 8px;
     justify-content: center;
-    padding: 0 20px 15px;
+    padding: 6px 16px 14px;
 }
 
-#esj-format #esj-format-txt-disabled-reason {
-    padding: 0 20px 16px;
-    color: #a45b00;
+#esj-format-mapping-warning {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid #e6a23c;
+    border-radius: 6px;
+    background: #fff7e6;
+    color: #795000;
     font-size: 12px;
-    line-height: 1.5;
+    line-height: 1.6;
+}
+
+.esj-export-mode {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 13px;
+}
+
+.esj-export-mode select {
+    font: inherit;
+    max-width: 100%;
+}
+
+#esj-format .esj-format-actions button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 36px;
+    white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+    #esj-format-mapping-warning {
+        background: #352d1d;
+        color: #f6d28f;
+        border-color: #846932;
+    }
 }

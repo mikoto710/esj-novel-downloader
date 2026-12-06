@@ -4,6 +4,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { createDownloadHarness } from "../support/download-harness";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCachedData, createChapter, createDeferred, createDownloadTask } from "../support";
+import { createMappedContent } from "../support/mapped-font-fixture";
 import { deleteTestDatabase } from "../support/resources";
 
 const mocks = vi.hoisted(() => ({
@@ -165,6 +166,28 @@ describe("full-book export recovery contracts", () => {
         await vi.waitFor(() => expect(mocks.triggerDownload).toHaveBeenCalledTimes(2));
         expect(mocks.buildEpub).toHaveBeenCalledTimes(2);
         expect(mocks.buildEpub).toHaveBeenLastCalledWith(state.cachedData?.chapters, state.cachedData?.metadata, true);
+    });
+
+    it("uses the updated library's text when exporting the same EPUB again", async () => {
+        const { normalizeChapterMappingFont } = await import("../../src/content/mapping-font");
+        const { chapter } = await normalizeChapterMappingFont(createChapter(0, { content: createMappedContent() }));
+        const library = vi.spyOn(await import("../../src/storage/glyph-library"), "openGlyphLibrary");
+        await prepareExportPopup(createCachedData({ chapters: [chapter] }));
+        document.querySelector<HTMLSelectElement>("#esj-export-font-mode")!.value = "restore";
+
+        for (const [version, replacement] of [
+            ["1", "甲"],
+            ["2", "乙"]
+        ]) {
+            library.mockResolvedValue({
+                version,
+                match: async () => ({ 合: replacement, 成: "成", 正: "正", 文: "文" }),
+                close: () => undefined
+            });
+            click("#esj-epub");
+            await vi.waitFor(() => expect(mocks.triggerDownload).toHaveBeenCalledTimes(Number(version)));
+            expect(mocks.buildEpub.mock.lastCall?.[0][0].content).toContain(replacement + "成正文");
+        }
     });
 
     it("records a retained export against its source task after another task fails", async () => {

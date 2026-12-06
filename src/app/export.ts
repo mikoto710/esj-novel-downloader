@@ -4,10 +4,14 @@ import { buildEpub } from "../export/epub";
 import { assembleBookTxt, buildTxt } from "../export/txt";
 import { buildBookHtml } from "../export/html";
 import { createBookExportFilename, type DownloadFormat } from "../export/filename";
-import { getEpubTagPageSetting } from "../storage/settings";
+import { getEpubTagPageSetting, getMappingExportMode, type MappingExportMode } from "../storage/settings";
 import { addDownloadHistory } from "../storage/history";
 import { recordBrowserDiagnosticExport, recordBrowserDiagnosticFailure } from "../diagnostics/runtime";
 import { triggerDownload } from "../browser/files";
+import { prepareTextRecovery } from "./text-recovery";
+import { prepareProofreadTxt } from "./proofread-txt";
+import { confirmRecoveredExport } from "../ui/dialogs/recovery-export";
+import { confirmMappingFontExport } from "../ui/dialogs/mapping-font";
 import { getExportErrorDetails } from "../ui/messages/export";
 
 /**
@@ -16,7 +20,7 @@ import { getExportErrorDetails } from "../ui/messages/export";
 export interface CachedData extends ExportSnapshot {
     exportFilename?: string;
     epubBlob?: Blob | null;
-    epubTagPageEnabled?: boolean;
+    epubSettingsKey?: string;
     epubRevision?: number;
 }
 
@@ -26,11 +30,11 @@ export type ExportFailureStage = "generate" | "download";
 
 interface ExportView {
     failed(format: ExportFormat, stage: ExportFailureStage, details: string): void;
+    generating(format: "epub" | "html"): void;
 }
 
-interface RichExportView extends ExportView {
-    confirm(format: "epub" | "html", summary: MappingFontSummary): Promise<boolean>;
-    generating(format: "epub" | "html"): void;
+interface BookFontOptions extends MappingFontSummary {
+    mode: MappingExportMode;
 }
 
 /**
@@ -39,26 +43,23 @@ interface RichExportView extends ExportView {
 export function invalidateCachedEpub(data: CachedData | null): void {
     if (data) {
         data.epubBlob = null;
-        delete data.epubTagPageEnabled;
+        delete data.epubSettingsKey;
         data.epubRevision = (data.epubRevision || 0) + 1;
     }
 }
 
 /**
- * 汇总已携带映射字体的章节与字节数，存在映射字体时禁用 TXT
+ * 仅为含映射字体的结果读取默认方式，普通章直接使用原导出流程
  */
-export function getExportCapabilities(chapters: ExportSnapshot["chapters"]): {
-    mappingSummary: MappingFontSummary;
-    txtEnabled: boolean;
-} {
-    const mapped = chapters.filter((chapter) => Boolean(chapter.mappingFont));
-    return {
-        mappingSummary: {
-            chapterCount: mapped.length,
-            fontBytes: mapped.reduce((total, chapter) => total + (chapter.mappingFont?.blob.size || 0), 0)
-        },
-        txtEnabled: mapped.length === 0
-    };
+export function getBookFontOptions(chapters: ExportSnapshot["chapters"]): BookFontOptions {
+    const summary: MappingFontSummary = { chapterCount: 0, fontBytes: 0 };
+    for (const { mappingFont } of chapters) {
+        if (mappingFont) {
+            summary.chapterCount++;
+            summary.fontBytes += mappingFont.blob.size;
+        }
+    }
+    return { ...summary, mode: summary.chapterCount ? getMappingExportMode() : "embed" };
 }
 
 function recordFailedExport(
@@ -94,61 +95,65 @@ function recordFailedExport(
 }
 
 /**
- * 导出已准备的 TXT 并报告生成或触发失败，重试入口由调用方维护
+ * 从原快照导出，按用户确认的章节和格式记录下载
  */
-export function exportBookTxt(data: CachedData, view: ExportView): void {
-    if (!getExportCapabilities(data.chapters).txtEnabled) {
-        return;
-    }
-    const filename = createBookExportFilename(data.filenameBookName ?? data.metadata.title, "txt", data.exportFilename);
-    let blob: Blob;
-    try {
-        blob = buildTxt(assembleBookTxt(data.introTxt, data.chapters));
-    } catch (error) {
-        recordFailedExport(data, "txt", "generate", error, view);
-        return;
-    }
-    try {
-        triggerDownload(blob, filename);
-        recordExportOutcome(data, "txt", "success");
-        void recordBookExport(data, "txt");
-    } catch (error) {
-        console.error(error);
-        recordFailedExport(data, "txt", "download", error, view);
-    }
-}
-
-/**
- * 按原结果生成或复用富文本产物，历史写入不阻塞书籍导出
- */
-export async function exportBookRich(data: CachedData, format: "epub" | "html", view: RichExportView): Promise<void> {
+export async function exportBook(
+    data: CachedData,
+    requested: ExportFormat,
+    fonts: BookFontOptions,
+    view: ExportView,
+    owner: Element
+): Promise<void> {
     let stage: ExportFailureStage = "generate";
+    let format = requested;
     try {
-        const { mappingSummary } = getExportCapabilities(data.chapters);
-        if (mappingSummary.chapterCount > 0 && !(await view.confirm(format, mappingSummary))) {
+        let chapters = data.chapters;
+        let proof: ReturnType<typeof prepareProofreadTxt> | undefined;
+        let libraryVersion: string | null = null;
+        if (fonts.chapterCount && (requested === "txt" || fonts.mode === "restore")) {
+            const batch = await prepareTextRecovery(chapters, owner);
+            const decision = batch && (await confirmRecoveredExport(requested, batch.entries, false, owner, fonts));
+            if (!batch || !decision || !owner.isConnected) {
+                recordExportOutcome(data, requested, "cancelled");
+                return;
+            }
+            if (decision.action === "embed") {
+                // 从校对稿改选完整 EPUB 已在回退窗口确认，使用全部原章
+                format = "epub";
+            } else if (format === "txt") {
+                proof = prepareProofreadTxt(data, batch.entries, decision.appendix);
+            } else {
+                chapters = batch.entries.map((entry) => entry.chapter);
+                libraryVersion = batch.version;
+            }
+        } else if (
+            fonts.chapterCount &&
+            !(await confirmMappingFontExport(format === "epub" ? "EPUB" : "HTML", fonts, owner))
+        ) {
             recordExportOutcome(data, format, "cancelled");
             return;
         }
-        const epubTagPageEnabled = format === "epub" && getEpubTagPageSetting();
-        if (format === "epub" && data.epubTagPageEnabled !== epubTagPageEnabled) {
-            data.epubBlob = null;
-        }
-        const revision = data.epubRevision || 0;
-        let blob = format === "epub" ? data.epubBlob : null;
-        if (!blob) {
+
+        let blob: Blob;
+        if (format === "txt") {
+            blob = buildTxt(proof?.text ?? assembleBookTxt(data.introTxt, chapters));
+        } else if (format === "html") {
             view.generating(format);
-            blob =
-                format === "epub"
-                    ? await buildEpub(data.chapters, data.metadata, epubTagPageEnabled)
-                    : await buildBookHtml(data.chapters, data.metadata);
-            if (
-                format === "epub" &&
-                getEpubTagPageSetting() === epubTagPageEnabled &&
-                (data.epubRevision || 0) === revision
-            ) {
-                // 既复核设置又复核失效代次，设置切回原值也不能恢复旧生成
-                data.epubBlob = blob;
-                data.epubTagPageEnabled = epubTagPageEnabled;
+            blob = await buildBookHtml(chapters, data.metadata);
+        } else {
+            // 缓存键同时区分标签页、嵌入方式和还原使用的字库版本
+            const tags = getEpubTagPageSetting();
+            const key = JSON.stringify([tags, libraryVersion]);
+            if (data.epubBlob && data.epubSettingsKey === key) {
+                blob = data.epubBlob;
+            } else {
+                const revision = data.epubRevision || 0;
+                view.generating("epub");
+                blob = await buildEpub(chapters, data.metadata, tags);
+                if (getEpubTagPageSetting() === tags && (data.epubRevision || 0) === revision) {
+                    data.epubBlob = blob;
+                    data.epubSettingsKey = key;
+                }
             }
         }
         stage = "download";
@@ -157,7 +162,7 @@ export async function exportBookRich(data: CachedData, format: "epub" | "html", 
             createBookExportFilename(data.filenameBookName ?? data.metadata.title, format, data.exportFilename)
         );
         recordExportOutcome(data, format, "success");
-        void recordBookExport(data, format);
+        void recordBookExport(data, format, proof?.selection);
     } catch (error) {
         console.error(error);
         recordFailedExport(data, format, stage, error, view);
@@ -174,7 +179,11 @@ function recordExportOutcome(data: CachedData, format: ExportFormat, outcome: "s
     );
 }
 
-function recordBookExport(data: CachedData, format: "txt" | "epub" | "html"): Promise<void> {
+function recordBookExport(
+    data: CachedData,
+    format: ExportFormat,
+    selection = data.exportContext.selection
+): Promise<void> {
     const context = data.exportContext;
     const imageSuccessCount = data.chapters.reduce((count, chapter) => count + (chapter.images?.length || 0), 0);
     const imageFailureCount = data.chapters.reduce((count, chapter) => count + (chapter.imageErrors || 0), 0);
@@ -192,8 +201,8 @@ function recordBookExport(data: CachedData, format: "txt" | "epub" | "html"): Pr
         author: data.metadata.author || "",
         format,
         sourcePageType: context.sourcePageType,
-        chapterSummary: context.chapterSummary,
-        selection: context.selection,
+        chapterSummary: { ...context.chapterSummary, totalCount: selection.selectedCount },
+        selection,
         ...(imageInfo === undefined ? {} : { imageInfo }),
         pageUrl: context.pageUrl
     });

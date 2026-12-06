@@ -41,12 +41,6 @@ export function confirmMappingFontDownload(detection: MappingFontDetection, sign
             body: [
                 el("div", { style: "font-weight:bold;margin-bottom:8px;" }, [detection.task.title]),
                 t("mapping.detected.message"),
-                el("div", { style: "margin-top:8px;color:#8a5a00;font-size:13px;" }, [
-                    t("mapping.detected.summary", {
-                        count: detection.chapterCount,
-                        bytes: formatMappingFontBytes(detection.fontBytes)
-                    })
-                ]),
                 el(
                     "div",
                     {
@@ -54,6 +48,12 @@ export function confirmMappingFontDownload(detection: MappingFontDetection, sign
                         style: "margin-top:10px;padding:8px 10px;border:1px solid #f0c36d;background:#fff8e5;color:#7a5200;border-radius:5px;font-size:13px;"
                     },
                     [
+                        el("div", {}, [
+                            t("mapping.detected.summary", {
+                                count: detection.chapterCount,
+                                bytes: formatMappingFontBytes(detection.fontBytes)
+                            })
+                        ]),
                         detection.inFlightLimit > 0
                             ? t("mapping.detected.inflight", { count: detection.inFlightLimit })
                             : t("mapping.detected.paused")
