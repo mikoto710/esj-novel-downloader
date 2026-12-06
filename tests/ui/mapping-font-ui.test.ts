@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { confirmIncompleteChapters, confirmMappingFontDownload } from "../../src/ui/popups";
 import { createDownloadTask } from "../support";
 
@@ -39,5 +39,39 @@ describe("incomplete chapter decision cancellation", () => {
 
         await expect(decision).resolves.toBe("cancel");
         expect(document.querySelector("#esj-incomplete-chapters")).toBeNull();
+    });
+});
+
+describe("partial TXT consent", () => {
+    it("lists every skipped chapter in order and only approves the remaining TXT after confirmation", async () => {
+        const { confirmRecoveredExport } = await import("../../src/ui/dialogs/recovery-export");
+        const { createChapter } = await import("../support");
+        const { setInterfaceLocalePreference } = await import("../../src/storage/settings");
+        setInterfaceLocalePreference("zh-CN");
+        const decision = confirmRecoveredExport("txt", [
+            { chapter: createChapter(), status: "ordinary", doubts: [] },
+            ...["错章甲", "错章乙"].map((title) => ({
+                chapter: createChapter(0, { title }),
+                status: "unsupported" as const,
+                doubts: []
+            }))
+        ]);
+        const dialog = () => document.querySelector<HTMLDialogElement>("#esj-recovery-prompt")!;
+        const choosePartial = () =>
+            Array.from(dialog().querySelectorAll("button"))
+                .find((button) => button.textContent?.includes("仅导出"))!
+                .click();
+        expect(dialog().textContent).toContain("导出完整 EPUB");
+        choosePartial();
+        await vi.waitFor(() => expect(dialog().textContent).toContain("将导出 1 章"));
+        expect(Array.from(dialog().querySelectorAll("li"), (li) => li.textContent)).toEqual(["错章甲", "错章乙"]);
+        dialog().querySelector<HTMLButtonElement>("[data-return]")!.click();
+        await vi.waitFor(() => expect(dialog().textContent).toContain("完整 EPUB"));
+        choosePartial();
+        await vi.waitFor(() => expect(dialog().textContent).toContain("将导出 1 章"));
+        Array.from(dialog().querySelectorAll("button"))
+            .find((b) => b.textContent === "确认导出 1 章 TXT")!
+            .click();
+        await expect(decision).resolves.toEqual({ action: "partial", appendix: false });
     });
 });

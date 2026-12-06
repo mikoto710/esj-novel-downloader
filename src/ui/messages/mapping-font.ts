@@ -1,4 +1,5 @@
 import type { MappingFontErrorCode } from "../../content/mapping-font";
+import type { MappingFontSummary } from "../../download/contracts";
 import { t } from "../locale";
 
 /**
@@ -8,6 +9,17 @@ export function formatMappingFontBytes(bytes: number, digits = 1): string {
     return bytes < 1024 * 1024
         ? `${(bytes / 1024).toFixed(digits)} KiB`
         : `${(bytes / (1024 * 1024)).toFixed(digits)} MiB`;
+}
+
+/**
+ * 提示嵌入原字体的章数、字体体积和导出限制
+ */
+export function formatMappingFontEmbedNotice(format: string, summary: MappingFontSummary): string {
+    return t("mapping.export.message", {
+        format,
+        count: summary.chapterCount,
+        bytes: formatMappingFontBytes(summary.fontBytes)
+    });
 }
 
 /**
