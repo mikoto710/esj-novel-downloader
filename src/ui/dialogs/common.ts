@@ -75,6 +75,9 @@ export function showDecisionDialog<T>(
         const close = () => removeElement(popup);
         const releaseOwner = owner && registerElementCleanup(owner, close);
         registerElementCleanup(popup, () => {
+            if (popup instanceof HTMLDialogElement && popup.open) {
+                popup.close();
+            }
             releaseOwner?.();
             signal?.removeEventListener("abort", close);
             resolve(result);
@@ -82,6 +85,10 @@ export function showDecisionDialog<T>(
         signal?.addEventListener("abort", close, { once: true });
 
         document.body.appendChild(popup);
+        if (popup instanceof HTMLDialogElement) {
+            popup.addEventListener("close", close, { once: true });
+            popup.showModal();
+        }
         enableDrag(popup, ".esj-common-header");
         if (focus) {
             popup.querySelector<HTMLElement>(focus)?.focus();
@@ -98,6 +105,7 @@ export function createConfirmationPopup(
         id: string;
         title: string;
         body: (string | Node)[];
+        nativeModal?: boolean;
         cancel: { text: string; id?: string };
         confirm: { text: string; id: string };
     }
@@ -122,12 +130,15 @@ export function createConfirmationPopup(
     );
 
     return el(
-        "div",
+        options.nativeModal ? "dialog" : "div",
         {
             id: options.id,
-            role: "dialog",
-            "aria-modal": "true",
-            style: "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:440px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 0 18px rgba(0,0,0,.28);z-index:1000001;display:flex;flex-direction:column;"
+            ...(options.nativeModal
+                ? { className: "esj-recovery-dialog", "aria-label": options.title }
+                : { role: "dialog", "aria-modal": "true" }),
+            style: options.nativeModal
+                ? ""
+                : "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:440px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 0 18px rgba(0,0,0,.28);z-index:1000001;display:flex;flex-direction:column;"
         },
         [
             createCommonHeader(options.title, () => finish(false)),

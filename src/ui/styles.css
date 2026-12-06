@@ -280,3 +280,62 @@ input:focus + .esj-slider {
 input:checked + .esj-slider:before {
     transform: translateX(20px);
 }
+
+dialog.esj-recovery-dialog {
+    width: min(448px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: 0;
+    box-sizing: border-box;
+    border: 1px solid #8888;
+    border-radius: 8px;
+    background: Canvas;
+    color: CanvasText;
+    font: inherit;
+    box-shadow: 0 4px 24px #0005;
+    overscroll-behavior: contain;
+}
+dialog.esj-recovery-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+dialog.esj-recovery-dialog::backdrop {
+    background: #0005;
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+.esj-recovery-body {
+    padding: 14px 16px;
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-y: auto;
+}
+.esj-recovery-body > * + * {
+    margin-top: 8px;
+}
+.esj-recovery-body ol {
+    max-height: 34dvh;
+    overflow-y: auto;
+    padding-inline-start: 2em;
+    overflow-wrap: anywhere;
+}
+.esj-recovery-body progress {
+    width: 100%;
+}
+.esj-recovery-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 0 16px 12px;
+}
+.esj-recovery-actions button {
+    border: 1px solid #8888;
+    border-radius: 5px;
+    padding: 6px 9px;
+    cursor: pointer;
+    font: inherit;
+}
+.esj-recovery-actions .esj-primary {
+    background: #1679aa;
+    color: white;
+}
