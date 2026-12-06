@@ -81,7 +81,7 @@ describe("browser download flow contracts", () => {
         const result = expectReadyDownload(await runtime.runBookDownload(createBrowserDownloadOptions(tasks)));
         expect(mocks.fetchWithTimeout.mock.calls.map(([url]) => url)).toEqual([tasks[0].url]);
         for (const task of tasks.slice(1)) {
-            expect(result.txt).toContain(task.url);
+            expect(result.chapters[task.index].txtSegment).toContain(task.url);
         }
     });
 

@@ -1,7 +1,7 @@
 import type { ExportSnapshot } from "../export/snapshot";
 import type { MappingFontSummary } from "../download/contracts";
 import { buildEpub } from "../export/epub";
-import { buildTxt } from "../export/txt";
+import { assembleBookTxt, buildTxt } from "../export/txt";
 import { buildBookHtml } from "../export/html";
 import { createBookExportFilename, type DownloadFormat } from "../export/filename";
 import { getEpubTagPageSetting } from "../storage/settings";
@@ -103,7 +103,7 @@ export function exportBookTxt(data: CachedData, view: ExportView): void {
     const filename = createBookExportFilename(data.filenameBookName ?? data.metadata.title, "txt", data.exportFilename);
     let blob: Blob;
     try {
-        blob = buildTxt(data.txt);
+        blob = buildTxt(assembleBookTxt(data.introTxt, data.chapters));
     } catch (error) {
         recordFailedExport(data, "txt", "generate", error, view);
         return;

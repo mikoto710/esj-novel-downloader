@@ -101,7 +101,7 @@ export function createBookLock(overrides: Partial<BookDownloadLock> = {}): BookD
 export function createCachedData(overrides: Partial<CachedData> = {}): CachedData {
     const chapters = overrides.chapters ?? [createChapter()];
     return {
-        txt: chapters.map((chapter) => chapter.txtSegment).join(""),
+        introTxt: "",
         chapters,
         metadata: createBookMetadata(),
         epubBlob: null,

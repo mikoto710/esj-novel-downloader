@@ -772,8 +772,10 @@ describe("runDownload characterization", () => {
             { missingTasks: tasks, totalChapters: 1 },
             expect.any(AbortSignal)
         );
-        expect(harness.exportData?.txt).toContain("[章节缺失]");
-        expect(harness.exportData?.txt).toContain("https://www.esjzone.cc/forum/100/1.html?from=%3Cunsafe%3E");
+        expect(harness.exportData?.chapters[0].txtSegment).toContain("[章节缺失]");
+        expect(harness.exportData?.chapters[0].txtSegment).toContain(
+            "https://www.esjzone.cc/forum/100/1.html?from=%3Cunsafe%3E"
+        );
         expect(harness.exportData?.chapters[0].content).toContain("第 &lt;script&gt; 章");
         expect(harness.exportData?.chapters[0].content).not.toContain("<script>");
         expect(harness.exportData?.exportContext.chapterSummary).toEqual({ totalCount: 1, missingCount: 1 });

@@ -2,7 +2,6 @@ import type { BookCover, Chapter, BookMetadata, SourcePageType } from "../conten
 import type { DownloadOptions, DownloadTask } from "../download/contracts";
 import type { ChapterSelectionSummary, DownloadPlan } from "../download/plan";
 import { escapeXml } from "./text";
-import { assembleBookTxt } from "./txt";
 
 /**
  * 导出快照与历史共用的章节完整性摘要
@@ -16,7 +15,7 @@ export interface ChapterSummary {
  * 已准备的输出正文与原任务身份，不包含持续下载的任务状态
  */
 export interface ExportSnapshot {
-    txt: string;
+    introTxt: string;
     chapters: Chapter[];
     metadata: BookMetadata;
     filenameBookName?: string;
@@ -70,7 +69,7 @@ export function createExportData(
 ): ExportSnapshot {
     const assembled = plan.tasks.map((task) => chapters.get(task.index) || createMissingChapterPlaceholder(task));
     return {
-        txt: assembleBookTxt(options.introTxt, assembled),
+        introTxt: options.introTxt,
         chapters: assembled,
         filenameBookName: options.bookName,
         metadata: {
