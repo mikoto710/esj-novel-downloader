@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { IDBFactory } from "fake-indexeddb";
 import JSZip from "jszip";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getUserscriptApiMocks } from "../support/gm";
+import { useTemporaryIndexedDB } from "../support/resources";
 
 async function buildRelease(version: string, manifestVersion = version) {
     const zip = new JSZip();
@@ -51,8 +51,9 @@ function serveRelease(archive: ArrayBuffer, status = 200) {
 }
 
 describe("glyph library installation", () => {
+    let disposeDatabase: () => Promise<void>;
     beforeEach(() => {
-        vi.stubGlobal("indexedDB", new IDBFactory());
+        disposeDatabase = useTemporaryIndexedDB();
         vi.stubGlobal("navigator", {
             locks: {
                 request: (
@@ -71,6 +72,7 @@ describe("glyph library installation", () => {
         const { setValue } = getUserscriptApiMocks();
         vi.stubGlobal("GM", { setValue });
     });
+    afterEach(() => disposeDatabase());
 
     it("persists a verified release until removed", async () => {
         const release = await buildRelease("1.5.4");

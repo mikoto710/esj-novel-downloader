@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it, vi } from "vitest";
 import {
     createChapterFixture,
@@ -9,20 +8,12 @@ import {
     installDocumentFixture,
     useFakeClock
 } from "../support";
-import { deleteTestDatabase } from "../support/resources";
+import { useTemporaryIndexedDB } from "../support/resources";
 
 describe("pagehide download cache", () => {
     it("commits buffered chapters before the next task acquires the book", async () => {
         vi.resetModules();
-        const factory = new IDBFactory();
-        const connections = new Set<IDBDatabase>();
-        const openDatabase = factory.open.bind(factory);
-        vi.spyOn(factory, "open").mockImplementation((...args) => {
-            const request = openDatabase(...args);
-            request.addEventListener("success", () => connections.add(request.result), { once: true });
-            return request;
-        });
-        vi.stubGlobal("indexedDB", factory);
+        const disposeDatabase = useTemporaryIndexedDB();
         vi.stubGlobal("BroadcastChannel", undefined);
         const [cache, locks, { setConcurrency }, { loadDetailBook }, { createChapterCacheSources }, diagnostics] =
             await Promise.all([
@@ -154,11 +145,10 @@ describe("pagehide download cache", () => {
                 }
                 await diagnostics.listBrowserDiagnosticSessions();
             } finally {
-                connections.forEach((database) => database.close());
                 write.mockRestore();
                 window.history.replaceState({}, "", previousPage);
                 clock.restore();
-                await Promise.all((await factory.databases()).map(({ name }) => deleteTestDatabase(name!, factory)));
+                await disposeDatabase();
             }
         }
     });
