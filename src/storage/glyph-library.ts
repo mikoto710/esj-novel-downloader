@@ -74,9 +74,31 @@ export async function getInstalledGlyphLibrary(): Promise<InstalledGlyphLibrary 
     return (await readInstalled())?.metadata ?? null;
 }
 
+async function verifyAndStoreArchive(archive: Blob, signal?: AbortSignal): Promise<void> {
+    const { version, bytes, sha256: expectedHash } = GLYPH_RELEASE;
+    signal?.throwIfAborted();
+    if (archive.size !== bytes) {
+        throw new Error("Glyph library size mismatch");
+    }
+    const content = new Uint8Array(await archive.arrayBuffer());
+    if ((await sha256(content)) !== expectedHash) {
+        throw new Error("Glyph library checksum mismatch");
+    }
+    verifyManifest(content, version);
+    signal?.throwIfAborted();
+
+    // IndexedDB 对页面可见，独立记录可信指纹，打开任何版本的 Worker 前必须重验
+    await GM.setValue(verificationKey(expectedHash), { version, bytes });
+    signal?.throwIfAborted();
+
+    // 用已校验的字节构造 Blob，避免将本地文件名和修改时间写入字库
+    const verified: StoredGlyphLibrary = { archive: new Blob([content]), sha256: expectedHash };
+    await set(libraryKey, verified, store);
+}
+
 async function install(signal?: AbortSignal): Promise<void> {
     await navigator.locks.request(libraryLock, signal ? { signal } : {}, async () => {
-        const { version, bytes, url, sha256: expectedHash } = GLYPH_RELEASE;
+        const { url, sha256: expectedHash } = GLYPH_RELEASE;
 
         const installed = await readInstalled();
         if (installed?.sha256 === expectedHash) {
@@ -88,22 +110,7 @@ async function install(signal?: AbortSignal): Promise<void> {
         }
 
         const response = await fetchWithTimeout(url, { credentials: "omit" }, downloadTimeout, signal);
-        const archive = await response.blob();
-        if (archive.size !== bytes) {
-            throw new Error("Glyph library size mismatch");
-        }
-        const content = new Uint8Array(await archive.arrayBuffer());
-        if ((await sha256(content)) !== expectedHash) {
-            throw new Error("Glyph library checksum mismatch");
-        }
-        verifyManifest(content, version);
-        signal?.throwIfAborted();
-
-        // IndexedDB 对页面可见，独立记录可信指纹，打开任何版本的 Worker 前必须重验
-        await GM.setValue(verificationKey(expectedHash), { version, bytes });
-        signal?.throwIfAborted();
-        const verified: StoredGlyphLibrary = { archive, sha256: expectedHash };
-        await set(libraryKey, verified, store);
+        await verifyAndStoreArchive(await response.blob(), signal);
     });
 }
 
@@ -118,6 +125,13 @@ export function installGlyphLibrary(signal?: AbortSignal): Promise<void> {
         installing = null;
     });
     return installing;
+}
+
+/**
+ * 校验用户选择的当前发行包，通过后替换已安装的 ZIP
+ */
+export async function importGlyphLibrary(archive: Blob, signal?: AbortSignal): Promise<void> {
+    await navigator.locks.request(libraryLock, signal ? { signal } : {}, () => verifyAndStoreArchive(archive, signal));
 }
 
 /**

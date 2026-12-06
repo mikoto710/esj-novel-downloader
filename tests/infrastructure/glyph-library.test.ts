@@ -134,6 +134,69 @@ describe("glyph library installation", () => {
         expect(await library.getInstalledGlyphLibrary()).toBeNull();
     });
 
+    it("imports the pinned archive without a network request and reuses it for online installation", async () => {
+        const release = await buildRelease("1.5.4");
+        const library = await useRelease(release);
+        serveRelease(release.archive);
+        const fetch = vi.fn();
+        vi.stubGlobal("fetch", fetch);
+
+        await library.importGlyphLibrary(new File([release.archive], "local.zip"));
+        expect(await library.getInstalledGlyphLibrary()).toEqual({
+            version: release.metadata.version,
+            bytes: release.metadata.bytes
+        });
+
+        await library.installGlyphLibrary();
+        expect(GM_xmlhttpRequest).not.toHaveBeenCalled();
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("checks the selected archive even when the pinned release is already installed", async () => {
+        const release = await buildRelease("1.5.4");
+        const library = await useRelease(release);
+        serveRelease(release.archive);
+        await library.installGlyphLibrary();
+
+        await expect(library.importGlyphLibrary(new Blob(["not a library"]))).rejects.toThrow(/size/);
+        const tampered = release.archive.slice(0);
+        new Uint8Array(tampered)[0] = 0;
+        await expect(library.importGlyphLibrary(new Blob([tampered]))).rejects.toThrow(/checksum/);
+        expect(await library.getInstalledGlyphLibrary()).toEqual({
+            version: release.metadata.version,
+            bytes: release.metadata.bytes
+        });
+    });
+
+    it("preserves a previous release when writing or cancelling a local import and accepts a valid retry", async () => {
+        const previous = await buildRelease("1.5.4");
+        const current = await buildRelease("1.5.5");
+        const initial = await useRelease(previous);
+        await initial.importGlyphLibrary(new Blob([previous.archive]));
+
+        const library = await useRelease(current);
+        const archive = new Blob([current.archive]);
+        const put = IDBObjectStore.prototype.put;
+        vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(function (this: IDBObjectStore, value, key) {
+            const request = put.call(this, value, key);
+            request.addEventListener("success", () => this.transaction.abort(), { once: true });
+            return request;
+        });
+        await expect(library.importGlyphLibrary(archive)).rejects.toBeDefined();
+        expect((await library.getInstalledGlyphLibrary())?.version).toBe(previous.metadata.version);
+
+        const controller = new AbortController();
+        getUserscriptApiMocks().setValue.mockImplementationOnce(() => controller.abort());
+        await expect(library.importGlyphLibrary(archive, controller.signal)).rejects.toMatchObject({
+            name: "AbortError"
+        });
+        expect((await library.getInstalledGlyphLibrary())?.version).toBe(previous.metadata.version);
+
+        await library.importGlyphLibrary(archive);
+        expect((await library.getInstalledGlyphLibrary())?.version).toBe(current.metadata.version);
+        expect(GM_xmlhttpRequest).not.toHaveBeenCalled();
+    });
+
     it("can cancel an active library download and try again", async () => {
         const release = await buildRelease("1.5.4");
         const library = await useRelease(release);

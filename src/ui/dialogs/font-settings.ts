@@ -1,33 +1,46 @@
-import type { LocaleKey } from "../../locale/catalog";
+import type { LocaleKey, LocaleMessageParams } from "../../locale/catalog";
 import {
     getInstalledGlyphLibrary,
     GLYPH_RELEASE,
+    importGlyphLibrary,
     installGlyphLibrary,
     removeGlyphLibrary
 } from "../../storage/glyph-library";
 import { setMappingExportMode, type MappingExportMode } from "../../storage/settings";
-import { el, removeElement } from "../dom";
+import { el, registerElementCleanup, removeElement } from "../dom";
 import { bindInterfaceText, t } from "../locale";
 import { formatMappingFontBytes } from "../messages/mapping-font";
 import { createCommonHeader } from "./common";
+import { createGlyphDownloadCopy, createGlyphFileInput } from "./glyph-library-actions";
 
-function createGlyphLibrarySection(): HTMLElement {
+function createGlyphLibrarySection(signal: AbortSignal): HTMLElement {
     let installed: Awaited<ReturnType<typeof getInstalledGlyphLibrary>> = null;
-    let installFailed = false;
+    let downloadFailed = false;
     const info = el("p", { className: "esj-settings-description" });
     const available = el("p", { className: "esj-settings-description", hidden: "" });
     const notice = el("p", { className: "esj-font-notice", role: "status", tabindex: "-1" });
     const actions = el("div", { className: "esj-font-actions" });
+    const addressContainer = el("div");
+    const section = el("section", { className: "esj-font-library" }, [
+        bindInterfaceText(el("h2"), "settings.font.library"),
+        info,
+        available,
+        actions,
+        notice,
+        addressContainer
+    ]);
+    const isActive = () => !signal.aborted && section.isConnected && section.closest("dialog")?.open;
 
     function button(label: LocaleKey, onclick: () => void): HTMLElement {
         return bindInterfaceText(el("button", { className: "esj-font-button", type: "button", onclick }), label);
     }
 
-    function renderNotice(label: LocaleKey | undefined, buttons: HTMLElement[]): void {
+    function renderNotice(label: LocaleKey | undefined, buttons: HTMLElement[], params?: LocaleMessageParams): void {
         const restoreFocus = actions.contains(document.activeElement) || notice === document.activeElement;
         actions.replaceChildren(...buttons);
+        addressContainer.replaceChildren();
         if (label) {
-            bindInterfaceText(notice, label);
+            bindInterfaceText(notice, label, params);
         } else {
             delete notice.dataset.esjI18nText;
             notice.textContent = "";
@@ -37,7 +50,7 @@ function createGlyphLibrarySection(): HTMLElement {
         }
     }
 
-    function showActions(status?: LocaleKey): void {
+    function showActions(status?: LocaleKey, params?: LocaleMessageParams): void {
         const canDownload = installed?.version !== GLYPH_RELEASE.version;
         const release = { version: GLYPH_RELEASE.version, bytes: formatMappingFontBytes(GLYPH_RELEASE.bytes, 2) };
         bindInterfaceText(
@@ -50,14 +63,23 @@ function createGlyphLibrarySection(): HTMLElement {
             bindInterfaceText(available, "settings.font.libraryCanInstall", release);
         }
 
-        const buttons = [];
+        const buttons: HTMLElement[] = [];
         if (canDownload) {
-            const label = installFailed
-                ? "settings.font.retry"
-                : installed
-                  ? "settings.font.downloadVersion"
-                  : "settings.font.download";
-            buttons.push(button(label, () => void changeLibrary("install")));
+            const label = installed ? "settings.font.downloadVersion" : "settings.font.download";
+            buttons.push(
+                button(downloadFailed ? "glyphLibrary.retryDownload" : label, () => void changeLibrary("download"))
+            );
+        }
+
+        // 已安装本版字库时仍可重新选择 ZIP
+        const fileInput = createGlyphFileInput((file) => void changeLibrary(file));
+        buttons.push(
+            button("glyphLibrary.import", () => fileInput.click()),
+            fileInput
+        );
+        const copy = downloadFailed ? createGlyphDownloadCopy(notice, "esj-font-button") : null;
+        if (copy) {
+            buttons.push(copy.button);
         }
         if (installed) {
             buttons.push(
@@ -69,27 +91,53 @@ function createGlyphLibrarySection(): HTMLElement {
                 )
             );
         }
-        renderNotice(status, buttons);
+        renderNotice(status, buttons, params);
+        if (copy) {
+            addressContainer.append(copy.address);
+        }
     }
 
     // 设置中的操作保留原版本信息，只有存储操作成功后才更新
-    async function changeLibrary(operation: "install" | "remove"): Promise<void> {
-        const removing = operation === "remove";
-        renderNotice(removing ? "settings.font.removing" : "settings.font.downloading", []);
+    async function changeLibrary(operation: "download" | "remove" | File): Promise<void> {
+        if (!isActive()) {
+            return;
+        }
         try {
-            if (removing) {
+            let success: LocaleKey | undefined;
+            if (operation === "remove") {
+                renderNotice("settings.font.removing", []);
                 await removeGlyphLibrary();
                 installed = null;
+                success = "settings.font.removed";
             } else {
-                await installGlyphLibrary();
-                installed = await getInstalledGlyphLibrary();
+                if (operation === "download") {
+                    renderNotice("glyphLibrary.downloading", []);
+                    await installGlyphLibrary(signal);
+                } else {
+                    renderNotice("glyphLibrary.importing", []);
+                    await importGlyphLibrary(operation, signal);
+                    success = "glyphLibrary.imported";
+                }
+                const { version, bytes } = GLYPH_RELEASE;
+                installed = { version, bytes };
             }
-            installFailed = false;
-            showActions(removing ? "settings.font.removed" : undefined);
+            if (isActive()) {
+                downloadFailed = false;
+                showActions(success);
+            }
         } catch (error) {
+            if (!isActive()) {
+                return;
+            }
             console.error("字库操作失败", error);
-            installFailed = !removing;
-            showActions(removing ? "settings.font.removeFailed" : "settings.font.downloadFailed");
+            if (operation === "download") {
+                downloadFailed = true;
+                showActions("glyphLibrary.downloadFailed");
+            } else if (operation === "remove") {
+                showActions("settings.font.removeFailed");
+            } else {
+                showActions("glyphLibrary.importFailed", { version: GLYPH_RELEASE.version });
+            }
         }
     }
 
@@ -97,8 +145,13 @@ function createGlyphLibrarySection(): HTMLElement {
         renderNotice("settings.font.loading", []);
         try {
             installed = await getInstalledGlyphLibrary();
-            showActions();
+            if (isActive()) {
+                showActions();
+            }
         } catch (error) {
+            if (!isActive()) {
+                return;
+            }
             console.error("字库状态读取失败", error);
             renderNotice("settings.font.readFailed", [
                 button("settings.font.retry", () => void readInstalledLibrary())
@@ -107,13 +160,7 @@ function createGlyphLibrarySection(): HTMLElement {
     }
 
     void readInstalledLibrary();
-    return el("section", { className: "esj-font-library" }, [
-        bindInterfaceText(el("h2"), "settings.font.library"),
-        info,
-        available,
-        actions,
-        notice
-    ]);
+    return section;
 }
 
 /**
@@ -125,6 +172,8 @@ export function showFontSettings(
     onModeChange: (mode: MappingExportMode) => void
 ): void {
     let mode = initialMode;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
     const modeStatus = el("p", { className: "esj-font-notice", role: "status" });
     const options = el("fieldset", { className: "esj-font-modes" }, [
         bindInterfaceText(el("legend"), "settings.font.defaultMode")
@@ -159,7 +208,10 @@ export function showFontSettings(
     });
 
     // 原生对话框处理 Esc 和焦点返回，主窗仍在原处保持滚动状态
-    const header = createCommonHeader(t("settings.font.title"), () => dialog.close());
+    const header = createCommonHeader(t("settings.font.title"), () => {
+        abort();
+        dialog.close();
+    });
     const heading = bindInterfaceText(el("h1", { id: "esj-font-settings-title" }), "settings.font.title");
     header.firstElementChild?.replaceWith(heading);
     const dialog = el(
@@ -175,13 +227,19 @@ export function showFontSettings(
                 options,
                 bindInterfaceText(el("p", { className: "esj-settings-description" }), "settings.font.note"),
                 modeStatus,
-                createGlyphLibrarySection()
+                createGlyphLibrarySection(controller.signal)
             ]),
-            el("form", { method: "dialog", className: "esj-font-footer" }, [
+            el("form", { method: "dialog", className: "esj-font-footer", onsubmit: abort }, [
                 bindInterfaceText(el("button", { className: "esj-font-button", type: "submit" }), "settings.font.back")
             ])
         ]
     );
+    const releaseOwner = registerElementCleanup(owner, abort);
+    registerElementCleanup(dialog, () => {
+        abort();
+        releaseOwner();
+    });
+    dialog.addEventListener("cancel", abort, { once: true });
     dialog.addEventListener("close", () => removeElement(dialog), { once: true });
     owner.append(dialog);
     dialog.showModal();

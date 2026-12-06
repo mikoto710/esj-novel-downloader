@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     buildEpub: vi.fn(),
     buildBookHtml: vi.fn(),
     triggerDownload: vi.fn(),
+    copyText: vi.fn(async (): Promise<void> => undefined),
     addDownloadHistory: vi.fn(async (): Promise<void> => undefined),
     log: vi.fn()
 }));
@@ -18,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../src/export/epub", () => ({ buildEpub: mocks.buildEpub }));
 vi.mock("../../src/export/html", () => ({ buildBookHtml: mocks.buildBookHtml }));
 vi.mock("../../src/ui/log-view", () => ({ log: mocks.log }));
-vi.mock("../../src/browser/files", () => ({ triggerDownload: mocks.triggerDownload }));
+vi.mock("../../src/browser/files", () => ({ triggerDownload: mocks.triggerDownload, copyText: mocks.copyText }));
 vi.mock("../../src/storage/history", () => ({ addDownloadHistory: mocks.addDownloadHistory }));
 
 describe("full-book export recovery contracts", () => {
@@ -188,6 +189,110 @@ describe("full-book export recovery contracts", () => {
             await vi.waitFor(() => expect(mocks.triggerDownload).toHaveBeenCalledTimes(Number(version)));
             expect(mocks.buildEpub.mock.lastCall?.[0][0].content).toContain(replacement + "成正文");
         }
+    });
+
+    it("resumes the original export after a local glyph import retries from the first restore prompt", async () => {
+        const { normalizeChapterMappingFont } = await import("../../src/content/mapping-font");
+        const { chapter } = await normalizeChapterMappingFont(createChapter(0, { content: createMappedContent() }));
+        const glyphLibrary = await import("../../src/storage/glyph-library");
+        const { url, version } = glyphLibrary.GLYPH_RELEASE;
+        vi.spyOn(glyphLibrary, "openGlyphLibrary")
+            .mockResolvedValueOnce(null)
+            .mockResolvedValue({
+                version,
+                match: async () => ({ 合: "新", 成: "编", 正: "正", 文: "文" }),
+                close: () => undefined
+            });
+        const download = vi.spyOn(glyphLibrary, "installGlyphLibrary").mockRejectedValue(new Error("offline"));
+        const importFile = vi
+            .spyOn(glyphLibrary, "importGlyphLibrary")
+            .mockRejectedValueOnce(new Error("wrong archive"))
+            .mockResolvedValue(undefined);
+        const { state } = await prepareExportPopup(createCachedData({ chapters: [chapter], exportFilename: "原选集" }));
+
+        click("#esj-txt");
+        await vi.waitFor(() => expect(recoveryButton("从文件导入")).toBeDefined());
+        recoveryButton("从文件导入")!.click();
+        recoveryFilePicker().dispatchEvent(new Event("cancel"));
+        await vi.waitFor(() => expect(recoveryButton("下载实验字库")).toBeDefined());
+        expect(importFile).not.toHaveBeenCalled();
+        expect(download).not.toHaveBeenCalled();
+        expect(mocks.triggerDownload).not.toHaveBeenCalled();
+
+        recoveryButton("下载实验字库")!.click();
+        await vi.waitFor(() => expect(recoveryButton("重试下载")).toBeDefined());
+        const prompt = document.querySelector("#esj-recovery-prompt")!;
+        recoveryButton("复制本版下载地址")!.click();
+        await vi.waitFor(() => expect(prompt.textContent).toContain("本版下载地址已复制"));
+        expect(prompt.textContent).not.toContain("字库下载失败");
+        expect(mocks.copyText).toHaveBeenCalledWith(url);
+
+        recoveryButton("从文件导入")!.click();
+        const wrongFile = new File(["wrong"], "wrong.zip");
+        selectRecoveryFile(wrongFile);
+        await vi.waitFor(() =>
+            expect(document.querySelector("#esj-recovery-prompt")?.textContent).toContain("导入失败")
+        );
+        expect(document.querySelector("#esj-recovery-prompt")?.textContent).toContain(`v${version}`);
+        expect(mocks.triggerDownload).not.toHaveBeenCalled();
+
+        // 安装期间切换书籍，导出仍应使用最初确认的选章
+        state.cachedData = createCachedData({ exportFilename: "后来选集" });
+        recoveryButton("从文件导入")!.click();
+        const acceptedFile = new File(["valid"], "glyph.zip");
+        selectRecoveryFile(acceptedFile);
+        await vi.waitFor(() => expect(mocks.triggerDownload).toHaveBeenCalledWith(expect.any(Blob), "原选集.txt"));
+        expect(importFile).toHaveBeenNthCalledWith(1, wrongFile, expect.any(AbortSignal));
+        expect(importFile).toHaveBeenNthCalledWith(2, acceptedFile, expect.any(AbortSignal));
+        expect(download).toHaveBeenCalledOnce();
+        expect(await mocks.triggerDownload.mock.lastCall?.[0].text()).toContain("新编正文");
+    });
+
+    it("reports a read failure after importing without asking for the ZIP again", async () => {
+        const library = await import("../../src/storage/glyph-library");
+        vi.spyOn(library, "openGlyphLibrary")
+            .mockResolvedValueOnce(null)
+            .mockRejectedValueOnce(new Error("Cannot read installed library"));
+        vi.spyOn(library, "importGlyphLibrary").mockResolvedValue(undefined);
+        await prepareExportPopup(createMappedBook());
+
+        click("#esj-txt");
+        await vi.waitFor(() => expect(recoveryButton("从文件导入")).toBeDefined());
+        selectRecoveryFile(new File(["valid"], "glyph.zip"));
+        await waitForMessage();
+        expect(document.querySelector("#esj-message-details")?.textContent).toContain("Cannot read installed library");
+        expect(document.querySelector("#esj-recovery-prompt")).toBeNull();
+    });
+
+    it("discards a late import result when the original export window closes", async () => {
+        const glyphLibrary = await import("../../src/storage/glyph-library");
+        vi.spyOn(glyphLibrary, "openGlyphLibrary").mockResolvedValue(null);
+        const pending = createDeferred<void>();
+        const importFile = vi.spyOn(glyphLibrary, "importGlyphLibrary").mockReturnValue(pending.promise);
+        const source = createMappedBook();
+        const { showFormatChoice } = await prepareExportPopup(source);
+        const originalButton = document.querySelector<HTMLButtonElement>("#esj-txt")!;
+        originalButton.click();
+        await vi.waitFor(() => expect(recoveryButton("从文件导入")).toBeDefined());
+        recoveryButton("从文件导入")!.click();
+        selectRecoveryFile(new File(["local archive"], "glyph.zip"));
+        await vi.waitFor(() => expect(importFile).toHaveBeenCalledOnce());
+        const signal = importFile.mock.lastCall?.[1];
+
+        click('#esj-format button[aria-label="关闭"]');
+        await vi.waitFor(() => expect(signal?.aborted).toBe(true));
+        showFormatChoice(source);
+        click("#esj-txt");
+        await vi.waitFor(() => expect(recoveryButton("从文件导入")).toBeDefined());
+        const newPrompt = document.querySelector("#esj-recovery-prompt");
+
+        pending.resolve();
+        await vi.waitFor(() => expect(originalButton.disabled).toBe(false));
+        expect(document.querySelector("#esj-recovery-prompt")).toBe(newPrompt);
+        expect(mocks.triggerDownload).not.toHaveBeenCalled();
+
+        click("#esj-recovery-prompt [data-return]");
+        await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>("#esj-txt")?.disabled).toBe(false));
     });
 
     it("records a retained export against its source task after another task fails", async () => {
@@ -483,6 +588,22 @@ async function prepareExportPopup(data = createCachedData()) {
     state.originalTitle = document.title;
     showFormatChoice(data);
     return { state, showFormatChoice };
+}
+
+function recoveryButton(text: string): HTMLButtonElement | undefined {
+    return Array.from(document.querySelectorAll<HTMLButtonElement>("#esj-recovery-prompt button")).find(
+        (button) => button.textContent === text
+    );
+}
+
+function recoveryFilePicker(): HTMLInputElement {
+    return document.querySelector<HTMLInputElement>('#esj-recovery-prompt input[type="file"][accept=".zip"]')!;
+}
+
+function selectRecoveryFile(file: File): void {
+    const input = recoveryFilePicker();
+    Object.defineProperty(input, "files", { configurable: true, value: [file] });
+    input.dispatchEvent(new Event("change"));
 }
 
 function click(selector: string): void {

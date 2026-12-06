@@ -56,10 +56,22 @@ export async function copyText(text: string): Promise<void> {
     }
     const textarea = document.createElement("textarea");
     textarea.value = text;
+    textarea.readOnly = true;
     textarea.style.position = "fixed";
     textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand("copy");
-    textarea.remove();
+    const focused = document.activeElement;
+    const container = focused?.closest("dialog[open]") ?? document.body;
+    container.appendChild(textarea);
+    try {
+        textarea.focus({ preventScroll: true });
+        textarea.select();
+        if (!document.execCommand("copy")) {
+            throw new Error("Clipboard copy failed");
+        }
+    } finally {
+        textarea.remove();
+        if (focused instanceof HTMLElement) {
+            focused.focus({ preventScroll: true });
+        }
+    }
 }

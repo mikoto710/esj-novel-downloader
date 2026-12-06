@@ -1,9 +1,7 @@
 import type { Chapter } from "../content/model";
 import { recoverChapter, type RecoveredChapter, type RecoveryBatch } from "../export/text-recovery";
-import { GLYPH_RELEASE, installGlyphLibrary, openGlyphLibrary } from "../storage/glyph-library";
-import { askRecovery, showRecoveryProgress } from "../ui/dialogs/recovery-prompt";
-import { t } from "../ui/locale";
-import { formatMappingFontBytes } from "../ui/messages/mapping-font";
+import { importGlyphLibrary, installGlyphLibrary, openGlyphLibrary } from "../storage/glyph-library";
+import { askGlyphLibrary, showRecoveryProgress } from "../ui/dialogs/recovery-prompt";
 
 // 章节对象属于原始结果，同一字库版本可跨格式复用；原结果释放时一起回收
 const recovered = new WeakMap<Chapter, { version: string; entry: RecoveredChapter }>();
@@ -13,35 +11,47 @@ async function obtainGlyphLibrary(owner?: Element) {
     if (installed) {
         return installed;
     }
-    let failure = "";
+
+    // 下载失败后即使又选错文件，也保留复制本版地址的入口
+    let failure: "download" | "import" | null = null;
+    let downloadFailed = false;
     while (owner?.isConnected !== false) {
-        const size = formatMappingFontBytes(GLYPH_RELEASE.bytes, 2);
-        const accepted = await askRecovery(
-            t(failure ? "recovery.installFailed" : "recovery.install"),
-            [failure || t("recovery.installPrompt", { version: GLYPH_RELEASE.version, size })],
-            [{ text: t(failure ? "recovery.retry" : "recovery.install"), value: true, primary: true }],
-            owner
-        );
-        if (!accepted) {
+        const choice = await askGlyphLibrary(failure, downloadFailed, owner);
+        if (!choice) {
             return null;
         }
-        const progress = showRecoveryProgress(null, owner);
+        const operation = choice === "download" ? "download" : "import";
+        const progress = showRecoveryProgress(operation, owner);
         try {
             if (progress.isCancelled()) {
                 return null;
             }
-            await installGlyphLibrary(progress.signal);
-            const library = progress.isCancelled() ? null : await openGlyphLibrary();
+            try {
+                if (choice === "download") {
+                    await installGlyphLibrary(progress.signal);
+                } else {
+                    await importGlyphLibrary(choice, progress.signal);
+                }
+            } catch (error) {
+                if (progress.isCancelled()) {
+                    return null;
+                }
+                console.error("字库安装失败", error);
+                failure = operation;
+                downloadFailed ||= operation === "download";
+                continue;
+            }
+
+            // 安装已提交，打开字库时的读取错误交给当前导出流程报告
+            if (progress.isCancelled()) {
+                return null;
+            }
+            const library = await openGlyphLibrary();
             if (progress.isCancelled()) {
                 library?.close();
                 return null;
             }
             return library;
-        } catch (error) {
-            if (progress.isCancelled()) {
-                return null;
-            }
-            failure = error instanceof Error ? error.message : String(error);
         } finally {
             progress.close();
         }

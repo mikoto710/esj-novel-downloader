@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as locks from "../../src/storage/book-lock";
 import * as glyphLibrary from "../../src/storage/glyph-library";
+import * as files from "../../src/browser/files";
 import { state } from "../../src/app/page-session";
 import { createSettingsPanel } from "../../src/ui/dialogs/settings";
 import { fullCleanup } from "../../src/ui/dom";
@@ -19,7 +20,7 @@ it("saves the selected default from font settings and reflects it after returnin
         document.querySelector<HTMLButtonElement>("#esj-font-settings-button")!.click();
         const dialog = document.querySelector<HTMLDialogElement>("#esj-font-settings")!;
         expect(dialog.open).toBe(true);
-        await vi.waitFor(() => expect(dialog.textContent).toContain("未下载"));
+        await vi.waitFor(() => expect(dialog.textContent).toContain("未安装"));
         dialog.querySelector<HTMLInputElement>('input[value="restore"]')!.click();
         expect(getMappingExportMode()).toBe("restore");
 
@@ -30,6 +31,52 @@ it("saves the selected default from font settings and reflects it after returnin
         fullCleanup();
         createSettingsPanel();
         expect(document.querySelector("#esj-settings")?.textContent).toContain("还原为文字");
+    } finally {
+        fullCleanup();
+    }
+});
+
+it("keeps the installed glyph library through download failure and picker cancellation until a file is imported", async () => {
+    const { version, url } = glyphLibrary.GLYPH_RELEASE;
+    setInterfaceLocalePreference("zh-CN");
+    vi.spyOn(glyphLibrary, "getInstalledGlyphLibrary").mockResolvedValue({ version: "previous", bytes: 1024 });
+    const download = vi.spyOn(glyphLibrary, "installGlyphLibrary").mockRejectedValue(new Error("offline"));
+    const importFile = vi.spyOn(glyphLibrary, "importGlyphLibrary").mockResolvedValue(undefined);
+    const copy = vi.spyOn(files, "copyText").mockRejectedValue(new Error("clipboard unavailable"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+        createSettingsPanel();
+        document.querySelector<HTMLButtonElement>("#esj-font-settings-button")!.click();
+        const dialog = document.querySelector<HTMLDialogElement>("#esj-font-settings")!;
+        const button = (text: string) =>
+            Array.from(dialog.querySelectorAll("button")).find((item) => item.textContent === text);
+        const picker = () => dialog.querySelector<HTMLInputElement>('input[type="file"][accept=".zip"]')!;
+
+        await vi.waitFor(() => expect(button("下载本版字库")).toBeDefined());
+        button("下载本版字库")!.click();
+        await vi.waitFor(() => expect(button("重试下载")).toBeDefined());
+        expect(dialog.textContent).toContain("vprevious");
+        button("复制本版下载地址")!.click();
+        const fallback = () => dialog.querySelector<HTMLInputElement>("input[readonly]:not([hidden])");
+        await vi.waitFor(() => expect(fallback()?.value).toBe(url));
+        expect(dialog.textContent).toContain("复制失败，请手动复制下方地址");
+        expect(dialog.textContent).not.toContain("字库下载失败");
+        expect(copy).toHaveBeenCalledWith(url);
+
+        button("从文件导入")!.click();
+        picker().dispatchEvent(new Event("cancel"));
+        expect(importFile).not.toHaveBeenCalled();
+        expect(dialog.textContent).toContain("vprevious");
+
+        button("从文件导入")!.click();
+        const file = new File(["local archive"], "glyph.zip", { type: "application/zip" });
+        Object.defineProperty(picker(), "files", { value: [file] });
+        picker().dispatchEvent(new Event("change"));
+        await vi.waitFor(() => expect(dialog.textContent).toContain(`已安装 v${version}`));
+        expect(dialog.textContent).toContain("字库已导入");
+        expect(button("从文件导入")).toBeDefined();
+        expect(importFile).toHaveBeenCalledWith(file, expect.any(AbortSignal));
+        expect(download).toHaveBeenCalledOnce();
     } finally {
         fullCleanup();
     }
