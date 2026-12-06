@@ -1,4 +1,4 @@
-import { el } from "../dom";
+import { el, registerElementCleanup } from "../dom";
 import { t } from "../locale";
 import { createCommonHeader, showDecisionDialog } from "./common";
 
@@ -44,27 +44,36 @@ export function showRecoveryProgress(total: number | null, owner?: Element) {
     const controller = new AbortController();
     const progress = el("progress", total === null ? {} : { max: total, value: 0 });
     const label = el("div", { role: "status" });
-    let complete = () => {};
-    void showDecisionDialog({ dismissed: false, owner, focus: "[data-return]" }, (finish) => {
-        complete = () => finish(true);
-        const cancel = () => finish(false);
+    let popup: HTMLDialogElement | undefined;
+    let complete = () => controller.abort();
+    // 原生 close 事件晚于 open 状态变化，异步返回时直接核对窗口
+    const isCancelled = () =>
+        controller.signal.aborted || !popup?.open || !popup.isConnected || owner?.isConnected === false;
+    void showDecisionDialog({ dismissed: null, owner, focus: "[data-return]" }, (finish) => {
+        const cancel = () => finish(null);
         const button = el("button", { type: "button", "data-return": "", onclick: cancel }, [t("common.cancel")]);
-        return dialog(
+        popup = dialog(
             t(total === null ? "recovery.downloading" : "recovery.progress"),
             [label, progress],
             [button],
             cancel
         );
-    }).then((completed) => {
-        if (!completed) {
-            controller.abort();
-        }
+        popup.addEventListener("cancel", cancel, { once: true });
+        const releaseAbort = registerElementCleanup(popup, () => controller.abort());
+        complete = () => {
+            if (!isCancelled()) {
+                releaseAbort();
+            }
+            finish(null);
+        };
+        return popup;
     });
     return {
         signal: controller.signal,
+        isCancelled,
         update(done: number, title: string) {
             progress.value = done;
-            label.textContent = `${done} / ${total}　${title}`;
+            label.textContent = `${done} / ${total} · ${title}`;
         },
         close: () => complete()
     };
