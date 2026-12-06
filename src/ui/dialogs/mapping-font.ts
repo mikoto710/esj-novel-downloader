@@ -3,14 +3,7 @@ import { el } from "../dom";
 import { showMessagePopup } from "./message";
 import { createConfirmationPopup, showDecisionDialog } from "./common";
 import { t } from "../locale";
-import { formatMappingFontError } from "../messages/mapping-font";
-
-function formatMappingFontBytes(bytes: number): string {
-    if (bytes < 1024 * 1024) {
-        return `${(bytes / 1024).toFixed(1)} KiB`;
-    }
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-}
+import { formatMappingFontBytes, formatMappingFontError } from "../messages/mapping-font";
 
 /**
  * 在下载进度弹窗中持续显示映射字体限制

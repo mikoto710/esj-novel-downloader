@@ -2,6 +2,15 @@ import type { MappingFontErrorCode } from "../../content/mapping-font";
 import { t } from "../locale";
 
 /**
+ * 以二进制单位显示映射字体或字库的体积
+ */
+export function formatMappingFontBytes(bytes: number, digits = 1): string {
+    return bytes < 1024 * 1024
+        ? `${(bytes / 1024).toFixed(digits)} KiB`
+        : `${(bytes / (1024 * 1024)).toFixed(digits)} MiB`;
+}
+
+/**
  * 按当前界面语言格式化映射字型错误码
  */
 export function formatMappingFontError(code: MappingFontErrorCode): string {

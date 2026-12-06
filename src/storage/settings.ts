@@ -10,8 +10,11 @@ const DEFAULT_CONFIG = {
 export const INTERFACE_LOCALE_PREFERENCE_KEY = "interface_locale_preference";
 const DEFAULT_INTERFACE_LOCALE_PREFERENCE: InterfaceLocalePreference = "auto";
 const CHAPTER_REQUEST_MODE_KEY = "chapter_request_mode";
+const MAPPING_EXPORT_MODE_KEY = "mapping_export_mode";
 
 type ChapterRequestMode = "gm" | "fetch";
+
+export type MappingExportMode = "embed" | "restore";
 
 /**
  * 获取并发数
@@ -50,6 +53,20 @@ export function getChapterRequestMode(): ChapterRequestMode {
  */
 export function setChapterRequestMode(mode: ChapterRequestMode): void {
     GM_setValue(CHAPTER_REQUEST_MODE_KEY, mode);
+}
+
+/**
+ * 读取映射章节的 HTML 与 EPUB 导出默认方式，旧安装默认嵌入原字体
+ */
+export function getMappingExportMode(): MappingExportMode {
+    return GM_getValue<unknown>(MAPPING_EXPORT_MODE_KEY, "embed") === "restore" ? "restore" : "embed";
+}
+
+/**
+ * 保存后续映射章节导出使用的默认方式
+ */
+export function setMappingExportMode(mode: MappingExportMode): void {
+    GM_setValue(MAPPING_EXPORT_MODE_KEY, mode);
 }
 
 /**
