@@ -38,7 +38,12 @@ describe("single-page mapped font UI", () => {
             const { txt, html } = getButtons();
             expect(txt.getAttribute("aria-disabled")).toBe("false");
             expect(html.getAttribute("aria-disabled")).toBe("false");
-            expect(txt.textContent?.trim()).toBe("TXT 下载");
+            expect(txt.textContent).toBe("");
+            expect(html.textContent).toBe("");
+            expect(txt.querySelector('[aria-hidden="true"]')).not.toBeNull();
+            expect(html.querySelector('[aria-hidden="true"]')).not.toBeNull();
+            expect(txt.getAttribute("aria-label")).toBe("下载 TXT");
+            expect(html.getAttribute("aria-label")).toBe("导出 HTML");
             expect(txt.hasAttribute("title")).toBe(false);
             expect(document.getElementById(txt.getAttribute("aria-describedby") ?? "")?.textContent).toContain("□");
         });
@@ -64,7 +69,7 @@ describe("single-page mapped font UI", () => {
             await Promise.resolve();
             await Promise.resolve();
 
-            expect(getButtons().txt.textContent?.trim()).toBe("下载 TXT");
+            expect(getButtons().txt.hasAttribute("aria-describedby")).toBe(false);
             expect(document.querySelector("#esj-single-mapping-warning")).toBeNull();
         } finally {
             digestSpy.mockRestore();

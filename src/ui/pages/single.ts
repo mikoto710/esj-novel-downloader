@@ -4,7 +4,7 @@ import { downloadCurrentPage } from "../../app/single-download";
 import { parseChapterHtml, normalizeParsedChapter } from "../../site/chapter";
 import { MappingFontError } from "../../content/mapping-font";
 import { isProtectedChapterHtml } from "../../site/protected-chapter";
-import { bindInterfaceText, subscribeInterfaceLocaleChange, t } from "../locale";
+import { bindInterfaceAttribute, subscribeInterfaceLocaleChange, t } from "../locale";
 import { formatMappingFontError } from "../messages/mapping-font";
 
 const CUSTOMIZER_REFRESH_DELAY_MS = 150;
@@ -118,12 +118,7 @@ async function updateSinglePageMappingUi(version: number): Promise<void> {
         enableSingleExport(elements.txtButton);
         enableSingleExport(elements.htmlButton);
         elements.container.querySelector("#esj-single-mapping-warning")?.remove();
-        const mapped = normalized.kind === "mapped";
-        bindInterfaceText(
-            elements.txtButton.querySelector("span")!,
-            mapped ? "mapping.single.mappedTxt" : "mapping.single.txtTitle"
-        );
-        if (mapped) {
+        if (normalized.kind === "mapped") {
             replaceSingleMappingNotice(elements.container, t("mapping.single.warning"), "#a45b00");
             elements.txtButton.setAttribute("aria-describedby", "esj-single-mapping-warning");
         }
@@ -235,7 +230,7 @@ function createSingleExportButton(format: "txt" | "html"): HTMLElement {
             id: isText ? "btn-download-single" : "btn-download-single-html",
             type: "button",
             className: "btn btn-outline-secondary view-all",
-            style: `margin-left:${isText ? 5 : 10}px;display:inline-flex;align-items:center;gap:4px;`,
+            style: `margin-left:${isText ? 5 : 10}px;cursor:pointer;`,
             onclick: async () => {
                 if (singleExportInProgress || handleProtectedSingleExport(button)) {
                     return;
@@ -253,12 +248,9 @@ function createSingleExportButton(format: "txt" | "html"): HTMLElement {
                 }
             }
         },
-        [
-            el("i", { className: isText ? "icon-download" : "icon-code", "aria-hidden": "true" }),
-            bindInterfaceText(el("span"), titleKey)
-        ]
+        [el("i", { className: isText ? "icon-download" : "icon-code", "aria-hidden": "true" })]
     );
-    return button;
+    return bindInterfaceAttribute(button, "aria-label", titleKey);
 }
 
 /**
