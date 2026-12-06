@@ -161,4 +161,64 @@ describe("glyph library installation", () => {
             await library.removeGlyphLibrary();
         }
     });
+    it("reports a browser Worker startup failure as an error instead of an unsupported font", async () => {
+        const release = await buildRelease("1.5.4");
+        const library = await useRelease(release);
+        serveRelease(release.archive);
+        await library.installGlyphLibrary();
+        vi.stubGlobal(
+            "Worker",
+            class BlockedWorker {
+                constructor() {
+                    throw new DOMException("Worker blocked by content security policy", "SecurityError");
+                }
+            }
+        );
+
+        const snapshot = await library.openGlyphLibrary();
+        try {
+            await expect(snapshot?.match(new Blob(["font"]), "章")).rejects.toThrow(/Worker blocked/);
+        } finally {
+            snapshot?.close();
+            await library.removeGlyphLibrary();
+        }
+    });
+
+    it("reports a Worker crash to every pending match", async () => {
+        const release = await buildRelease("1.5.4");
+        const library = await useRelease(release);
+        serveRelease(release.archive);
+        await library.installGlyphLibrary();
+        vi.stubGlobal(
+            "Worker",
+            class CrashingWorker {
+                onmessage?: (event: { data: { id: number; result: true } }) => void;
+
+                onerror?: (event: { error: Error }) => void;
+
+                postMessage(message: { id: number; archive?: ArrayBuffer }) {
+                    queueMicrotask(() => {
+                        if (message.archive) {
+                            this.onmessage?.({ data: { id: message.id, result: true } });
+                        } else {
+                            this.onerror?.({ error: new Error("Decoder crashed") });
+                        }
+                    });
+                }
+
+                terminate() {}
+            }
+        );
+
+        const snapshot = await library.openGlyphLibrary();
+        try {
+            await Promise.all([
+                expect(snapshot?.match(new Blob(["font A"]), "章")).rejects.toThrow(/Worker failed/),
+                expect(snapshot?.match(new Blob(["font B"]), "節")).rejects.toThrow(/Worker failed/)
+            ]);
+        } finally {
+            snapshot?.close();
+            await library.removeGlyphLibrary();
+        }
+    });
 });

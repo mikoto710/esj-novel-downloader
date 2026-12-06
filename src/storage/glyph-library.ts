@@ -137,7 +137,7 @@ export interface GlyphLibrary {
  * 固定本次导出的字库版本，第一次匹配时才校验本地 ZIP 和启动 Worker
  */
 export async function openGlyphLibrary(): Promise<GlyphLibrary | null> {
-    const installed = await readInstalled().catch(() => null);
+    const installed = await readInstalled();
     if (!installed) {
         return null;
     }
@@ -147,17 +147,17 @@ export async function openGlyphLibrary(): Promise<GlyphLibrary | null> {
     let worker: Promise<GlyphMatcher | null> | undefined;
 
     const load = async () => {
-        try {
-            const archive = await installed.archive.arrayBuffer();
-            const content = new Uint8Array(archive);
-            if ((await sha256(content)) !== installed.sha256 || signal.aborted) {
-                return null;
-            }
-            const files = unzipSync(content, { filter: ({ name }) => name === "worker.js" });
-            return await startGlyphWorker(files["worker.js"], archive, signal);
-        } catch {
+        const archive = await installed.archive.arrayBuffer();
+        const content = new Uint8Array(archive);
+        const digest = await sha256(content);
+        if (signal.aborted) {
             return null;
         }
+        if (digest !== installed.sha256) {
+            throw new Error("Installed glyph library checksum mismatch");
+        }
+        const files = unzipSync(content, { filter: ({ name }) => name === "worker.js" });
+        return startGlyphWorker(files["worker.js"], archive, signal);
     };
 
     return {
