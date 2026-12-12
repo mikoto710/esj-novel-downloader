@@ -7,7 +7,7 @@ import { createDownloadPopup, createSettingsPanel } from "../../src/ui/popups";
 import { acquirePageActionGroupLock } from "../../src/ui/page-action-lock";
 import { fullCleanup } from "../../src/ui/dom";
 import { createDownloadSelectionPopup } from "../../src/ui/dialogs/download-selection";
-import { createDownloadTask } from "../support";
+import { createDeferred, createDownloadTask } from "../support";
 import { getUserscriptApiMocks } from "../support/gm";
 
 function createPageActions(download: () => Promise<void> = async () => undefined) {
@@ -51,7 +51,8 @@ describe("page action popup locks", () => {
         expectPageActionsDisabled(false);
     });
 
-    it("hands the page lock from download selection to progress until cleanup", async () => {
+    it("holds the page lock between selection and progress and releases it after cleanup", async () => {
+        const ready = createDeferred<void>();
         const { downloadButton } = createPageActions(async () => {
             const decision = await createDownloadSelectionPopup({
                 tasks: [createDownloadTask(0)],
@@ -62,6 +63,7 @@ describe("page action popup locks", () => {
                 hasExistingExport: false
             }).decision;
             if (decision.action === "download") {
+                await ready.promise;
                 createDownloadPopup();
             }
         });
@@ -69,12 +71,30 @@ describe("page action popup locks", () => {
         expectPageActionsDisabled(true);
 
         document.querySelector<HTMLButtonElement>("#esj-range-download")?.click();
+        await vi.waitFor(() => expect(document.querySelector("#esj-range-selection")).toBeNull());
+        expectPageActionsDisabled(true);
+
+        ready.resolve();
         await vi.waitFor(() => expect(document.querySelector("#esj-popup")).not.toBeNull());
-        expect(document.querySelector("#esj-range-selection")).toBeNull();
         expectPageActionsDisabled(true);
 
         fullCleanup();
         expectPageActionsDisabled(false);
+    });
+
+    it("minimizes on Escape without cancelling the download or unlocking the page", () => {
+        createPageActions();
+        const cancel = vi.fn();
+        const popup = createDownloadPopup("all", cancel);
+        document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+        const tray = document.querySelector<HTMLButtonElement>("#esj-min-tray");
+        expect(tray).not.toBeNull();
+        expectPageActionsDisabled(true);
+        tray!.click();
+        expect(document.querySelector("#esj-min-tray")).toBeNull();
+        expect(popup.contains(document.activeElement)).toBe(true);
+        expect(cancel).not.toHaveBeenCalled();
     });
 
     it("releases a popup lock when external code removes its element directly", async () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createCachedData, createDeferred, createDownloadTask } from "../support";
+import { createCachedData, createDownloadTask } from "../support";
 import { createDownloadButton, createSettingButton } from "../../src/ui/components";
 import {
     createDownloadSelectionPopup,
@@ -75,9 +75,6 @@ describe("unified download selection UI", () => {
         expect(checkedIndexes()).toEqual([0, 2, 4]);
         expect(search.value).toBe("Ｓａｍｅ");
         expect(filename!.value).toBe("阅读清单");
-        expect(
-            document.querySelector<HTMLInputElement>('#esj-range-directory input[data-esj-select-index="1"]')!.checked
-        ).toBe(false);
         document.querySelector<HTMLButtonElement>("#esj-range-download")!.click();
         await expect(popup.decision).resolves.toEqual({
             action: "download",
@@ -161,35 +158,16 @@ describe("unified download selection UI", () => {
         expect(document.querySelector("#esj-range-selection")).toBeNull();
     });
 
-    it("keeps page actions locked until the chosen task settles", async () => {
-        const flow = createDeferred<void>();
-        const button = createDownloadButton("download", undefined, async () => {
-            const decision = await createDownloadSelectionPopup(selectionOptions()).decision;
-            if (decision.action === "download") {
-                await flow.promise;
-            }
-        }) as HTMLButtonElement;
-        const settings = createSettingButton() as HTMLButtonElement;
-        document.body.append(button, settings);
-
-        button.click();
-        await vi.waitFor(() => expect(document.querySelector("#esj-range-selection")).not.toBeNull());
-        expect(button.disabled && settings.disabled).toBe(true);
-        document.querySelector<HTMLButtonElement>("#esj-range-download")?.click();
-        await vi.waitFor(() => expect(document.querySelector("#esj-range-selection")).toBeNull());
-        expect(button.disabled && settings.disabled).toBe(true);
-
-        flow.resolve(undefined);
-        await vi.waitFor(() => expect(button.disabled).toBe(false));
-        expect(settings.disabled).toBe(false);
-    });
-
-    it("restores the disabled state that existed before the selection dialog", async () => {
+    it("ignores Escape during composition and restores the initial disabled state on dismissal", async () => {
         document.body.innerHTML =
             '<button id="download" class="esj-download-trigger" disabled></button><button class="esj-settings-trigger"></button>';
         const { decision } = createDownloadSelectionPopup(selectionOptions());
 
-        document.querySelector<HTMLButtonElement>("#esj-range-cancel")?.click();
+        const filename = document.querySelector<HTMLInputElement>("#esj-download-filename")!;
+        filename.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, isComposing: true }));
+        expect(filename.isConnected).toBe(true);
+
+        filename.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         await expect(decision).resolves.toEqual({ action: "cancel" });
         expect(document.querySelector<HTMLButtonElement>("#download")?.disabled).toBe(true);
         expect(document.querySelector<HTMLButtonElement>(".esj-settings-trigger")?.disabled).toBe(false);
