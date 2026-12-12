@@ -140,9 +140,12 @@ div.esj-window {
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
-    border-top: 1px solid var(--esj-border);
     margin: 0;
     padding: 10px 16px;
+}
+
+:is(#esj-font-settings, #esj-cache-manager, #esj-download-history, #esj-diagnostics) > .esj-footer {
+    border-top: 1px solid var(--esj-border);
 }
 
 /* 表单和操作按钮 */
