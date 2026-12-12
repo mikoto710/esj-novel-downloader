@@ -1,0 +1,144 @@
+/* 下载进度和最小化托盘 */
+#esj-popup {
+    width: 520px;
+    height: 460px;
+}
+
+.esj-download-progress {
+    padding: 12px 16px;
+    font-size: 13px;
+}
+
+.esj-download-progress .esj-progress-track {
+    margin-top: 8px;
+}
+
+#esj-mapping-warning,
+#esj-log {
+    margin: 0 16px 12px;
+}
+
+#esj-log {
+    flex: 1;
+    min-height: 64px;
+}
+
+#esj-min-tray {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    z-index: 999999;
+    max-width: calc(100vw - 40px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 15px;
+    border: none;
+    border-radius: 24px;
+    background: var(--esj-blue);
+    color: var(--esj-bg);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 20%);
+    cursor: pointer;
+    font:
+        600 14px/1.5 system-ui,
+        sans-serif;
+    overflow-wrap: anywhere;
+}
+
+#esj-min-tray:hover {
+    filter: brightness(0.93);
+}
+
+/* 密码章和缺章决策 */
+#esj-protected-chapter {
+    width: 504px;
+    z-index: 1000002;
+}
+
+#esj-protected-chapter .esj-body {
+    display: grid;
+    gap: 8px;
+}
+
+#esj-protected-open-chapter {
+    justify-self: start;
+    color: var(--esj-blue);
+}
+
+#esj-protected-chapter label {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    cursor: pointer;
+}
+
+#esj-protected-error,
+#esj-incomplete-chapters .esj-muted {
+    font-size: 13px;
+}
+
+#esj-incomplete-chapters {
+    width: 560px;
+}
+
+#esj-incomplete-chapters ol {
+    margin: 12px 0 0;
+    padding-inline-start: 2em;
+}
+
+#esj-incomplete-chapters li + li {
+    margin-top: 8px;
+}
+
+@media (max-width: 520px) {
+    #esj-protected-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+    }
+
+    #esj-protected-actions button {
+        padding-inline: 6px;
+    }
+}
+
+/* 格式、字体选择与导出 */
+.esj-mapping-title {
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.esj-format-info > :is(.esj-info, .esj-muted, .esj-success, .esj-warning, .esj-error) {
+    margin-top: 4px;
+    font-size: 13px;
+}
+
+#esj-format-mapping-warning,
+#esj-single-html-note,
+.esj-format-info .esj-export-mode {
+    margin: 8px 0 0;
+}
+
+.esj-export-mode {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.esj-format-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+}
+
+.esj-format-actions button {
+    padding-inline: 4px;
+}
+
+@media (max-width: 385px) {
+    .esj-format-actions {
+        grid-template-columns: 1fr;
+    }
+}

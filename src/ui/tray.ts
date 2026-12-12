@@ -11,15 +11,17 @@ export function createMinimizedTray(progressText: string): HTMLElement {
     }
 
     const tray = el(
-        "div",
+        "button",
         {
             id: "esj-min-tray",
+            type: "button",
             title: t("tray.restore"),
             onclick: () => {
                 const popup = document.querySelector("#esj-popup") as HTMLElement | null;
                 if (popup) {
                     popup.style.display = "flex";
                     tray.remove();
+                    popup.querySelector<HTMLButtonElement>(".esj-common-header button")?.focus({ preventScroll: true });
                 }
             }
         },

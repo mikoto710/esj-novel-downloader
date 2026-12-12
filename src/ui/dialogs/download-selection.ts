@@ -9,7 +9,6 @@ import { formatSelectionSummary } from "../messages/selection";
 import { mountPageWindow, createCommonHeader } from "./common";
 import { createChapterDirectoryView, type ChapterDirectoryView } from "./chapter-directory";
 import { createChapterSearchView } from "./chapter-search";
-import DOWNLOAD_SELECTION_STYLES from "./download-selection.css?inline";
 
 export type DownloadSelectionDecision =
     | { action: "download"; selection: ChapterSelection; filename?: string }
@@ -204,7 +203,7 @@ export function createDownloadSelectionPopup(options: DownloadSelectionPopupOpti
 
     const rangeFields = el("div", { id: "esj-range-fields", className: "esj-selection-fields" }, [
         searchView.element,
-        el("div", { className: "esj-selection-toolbar" }, [selectAll, invertSelection, clearSelection]),
+        el("div", { className: "esj-selection-toolbar esj-compact" }, [selectAll, invertSelection, clearSelection]),
         directoryBox
     ]);
 
@@ -228,12 +227,13 @@ export function createDownloadSelectionPopup(options: DownloadSelectionPopupOpti
     ]);
     const summary = el("div", { className: "esj-selection-summary" }, [imageStatus, cacheReuse]);
     const validation = el("div", { id: "esj-range-validation", role: "status" });
-    const cacheWarning = el("div", { className: "esj-selection-cache-warning" });
+    const cacheWarning = el("div", { className: "esj-notice esj-warning" });
 
     // 旧结果入口放在书名信息区，准备中或准备失败时仍可用
     const previousButton = options.hasExistingExport
         ? el("button", {
               id: "esj-range-open-previous",
+              className: "esj-compact",
               type: "button",
               onclick: () => finish({ action: "open-existing" })
           })
@@ -253,7 +253,7 @@ export function createDownloadSelectionPopup(options: DownloadSelectionPopupOpti
     const downloadButton = el("button", {
         id: "esj-range-download",
         type: "button",
-        className: "esj-selection-download",
+        className: "esj-primary",
         onclick: submitSelection
     });
 
@@ -311,7 +311,7 @@ export function createDownloadSelectionPopup(options: DownloadSelectionPopupOpti
         summary.hidden = disabled;
         imageLabel.textContent = t("range.imagesLabel");
         imageValue.textContent = t(options.imageEnabled ? "range.imagesEnabled" : "range.imagesDisabled");
-        imageValue.style.color = options.imageEnabled ? "#217745" : "#666";
+        imageValue.className = options.imageEnabled ? "esj-success" : "esj-muted";
         cacheLabel.textContent = t("range.summary") + " ";
         cacheUnit.textContent = " " + t("range.cacheUnit");
         cacheReuse.hidden = preview.cacheWillBeInvalidated;
@@ -343,6 +343,7 @@ export function createDownloadSelectionPopup(options: DownloadSelectionPopupOpti
                 ? t("selection.empty")
                 : "";
         validation.hidden = !validation.textContent;
+        validation.className = preview.preparationErrorKey && !stage ? "esj-notice esj-error" : "esj-notice";
         downloadButton.disabled = !canDownload;
         downloadButton.textContent = preview.cacheWillBeInvalidated
             ? t("range.clearAndDownload")
@@ -408,14 +409,13 @@ export function createDownloadSelectionPopup(options: DownloadSelectionPopupOpti
     allMode.addEventListener("change", refresh);
     rangeMode.addEventListener("change", refresh);
 
-    const footer = el("div", { className: "esj-selection-footer" }, [
+    const footer = el("div", { className: "esj-footer" }, [
         el("div", {}, [chapterCount, totalCount]),
         el("div", { className: "esj-selection-actions" }, [cancelButton, downloadButton])
     ]);
 
     // 搜索不放入滚动正文，避免下拉被裁切；只有目录本身负责章节滚动
     const popup = el("div", { id: "esj-range-selection" }, [
-        el("style", {}, [DOWNLOAD_SELECTION_STYLES]),
         header,
         el("div", { className: "esj-selection-body" }, [bookInfo, mode, validation, cacheWarning]),
         rangeFields,

@@ -39,7 +39,7 @@ export function confirmMappingFontDownload(detection: MappingFontDetection, sign
             id: "esj-mapping-confirm",
             title: t("mapping.detected.title"),
             body: [
-                el("div", { style: "font-weight:bold;margin-bottom:8px;" }, [detection.task.title]),
+                el("div", { className: "esj-mapping-title" }, [detection.task.title]),
                 t("mapping.detected.message"),
                 el(
                     "div",
@@ -107,7 +107,7 @@ export function confirmMappingFontExport(
  */
 export function confirmSingleMappedHtml(fontBytes: number): Promise<MappingExportMode | null> {
     const id = "esj-single-html-mode";
-    const note = el("p", { id: "esj-single-html-note", style: "margin:8px 0 0;" });
+    const note = el("p", { id: "esj-single-html-note", className: "esj-notice esj-warning" });
     const mode = el("select", { id, "aria-describedby": note.id }, [
         el("option", { value: "embed" }, [t("mapping.mode.embed")]),
         el("option", { value: "restore" }, [t("mapping.mode.restore")])
@@ -130,8 +130,8 @@ export function confirmSingleMappedHtml(fontBytes: number): Promise<MappingExpor
                 title: t("mapping.single.htmlConfirmTitle"),
                 nativeModal: true,
                 body: [
-                    el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;" }, [
-                        el("label", { for: id, style: "margin:0;" }, [t("mapping.single.htmlMode")]),
+                    el("div", { className: "esj-export-mode" }, [
+                        el("label", { for: id }, [t("mapping.single.htmlMode")]),
                         mode
                     ]),
                     note

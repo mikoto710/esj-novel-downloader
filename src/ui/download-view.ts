@@ -72,7 +72,7 @@ export function createDownloadView(task: {
                 : cancellation.mode === "discard"
                   ? t("download.action.stopping")
                   : t("download.action.saving");
-            cancelButton.style.backgroundColor = "#999";
+            cancelButton.setAttribute("aria-busy", String(!cancelled));
         }
         updateTrayText(status);
     }

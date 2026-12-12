@@ -13,7 +13,6 @@ import { subscribeInterfaceLocaleChange, t } from "../locale";
 import { mountPageWindow, createCommonHeader } from "./common";
 import { showMessagePopup } from "./message";
 import { formatMappingFontBytes } from "../messages/mapping-font";
-import FORMAT_CHOICE_STYLES from "./format-choice.css?inline";
 
 let disposeActiveFormatLocaleRefresh: (() => void) | null = null;
 let activeFormatView: symbol | null = null;
@@ -53,7 +52,7 @@ export function showFormatChoice(data: CachedData): void {
     // 信息区展示当前导出快照的封面、插图和字体情况
     const coverStatus = el("div", {
         id: "esj-format-cover-status",
-        style: `color:${data.metadata.coverBlob ? "green" : "red"};font-size:12px;margin-top:4px;`
+        className: data.metadata.coverBlob ? "esj-success" : "esj-error"
     });
 
     const imageSuccessCount = data.chapters.reduce((count, chapter) => count + (chapter.images?.length || 0), 0);
@@ -63,7 +62,7 @@ export function showFormatChoice(data: CachedData): void {
     const imageStatus = isImageDownloadEnabled
         ? el("div", {
               id: "esj-format-image-status",
-              style: `color:${imageTotalCount === 0 ? "#999" : imageFailureCount > 0 ? "#e6a23c" : "#2b9bd7"};font-size:12px;margin-top:4px;`
+              className: imageTotalCount === 0 ? "esj-muted" : imageFailureCount > 0 ? "esj-warning" : "esj-success"
           })
         : "";
 
@@ -71,9 +70,11 @@ export function showFormatChoice(data: CachedData): void {
     const bookStatus = el("div", { id: "esj-format-book-status" });
     const partial = isPartialSelectionSummary(data.exportContext.selection);
     const chapterStatus = partial
-        ? el("div", { id: "esj-format-range", style: "color:#2b6f9f;font-size:12px;margin-top:4px;" })
-        : el("div", { id: "esj-format-chapter-count", style: "color:#666;font-size:12px;margin-top:4px;" });
-    const mappingWarning = hasMappedChapters ? el("div", { id: "esj-format-mapping-warning" }) : null;
+        ? el("div", { id: "esj-format-range", className: "esj-info" })
+        : el("div", { id: "esj-format-chapter-count", className: "esj-muted" });
+    const mappingWarning = hasMappedChapters
+        ? el("div", { id: "esj-format-mapping-warning", className: "esj-notice esj-warning" })
+        : null;
     const modeSelect = mappingWarning
         ? el("select", { id: "esj-export-font-mode", "aria-describedby": mappingWarning.id })
         : null;
@@ -82,7 +83,7 @@ export function showFormatChoice(data: CachedData): void {
         modeSelect.append(el("option", { value: "embed" }), el("option", { value: "restore" }));
         modeSelect.value = fontOptions.mode;
     }
-    const infoBody = el("div", { className: "esj-format-info" }, [
+    const infoBody = el("div", { className: "esj-body esj-format-info" }, [
         bookStatus,
         chapterStatus,
         coverStatus,
@@ -94,29 +95,27 @@ export function showFormatChoice(data: CachedData): void {
     // 每种格式独立防重，弹窗持有的结果不跟随后续任务变化
     const exporting = new Set<ExportFormat>();
 
-    const btnTxt = el("button", {
-        id: "esj-txt",
-        ...(hasMappedChapters ? { "aria-describedby": "esj-format-recovery-note" } : {}),
-        style: "flex:1;padding:10px 0;border:1px solid #ccc;background:#f0f0f0;border-radius:6px;cursor:pointer;font-weight:bold;color:#333;",
-        onclick: () => handleDownload("txt", btnTxt)
-    });
+    function formatButton(format: ExportFormat): HTMLButtonElement {
+        const button = el("button", {
+            id: "esj-" + format,
+            type: "button",
+            className: "esj-primary",
+            onclick: () => handleDownload(format, button)
+        });
+        return button;
+    }
 
-    const btnEpub = el("button", {
-        id: "esj-epub",
-        style: "flex:1;padding:10px 0;border:none;background:#2b9bd7;color:#fff;border-radius:6px;cursor:pointer;font-weight:bold;",
-        onclick: () => handleDownload("epub", btnEpub)
-    });
-
-    const btnHtml = el("button", {
-        id: "esj-html",
-        style: "flex:1;padding:10px 0;border:none;background:#999;color:#fff;border-radius:6px;cursor:pointer;font-weight:bold;",
-        onclick: () => handleDownload("html", btnHtml)
-    });
+    const btnTxt = formatButton("txt");
+    const btnEpub = formatButton("epub");
+    const btnHtml = formatButton("html");
+    if (hasMappedChapters) {
+        btnTxt.setAttribute("aria-describedby", "esj-format-recovery-note");
+    }
 
     // 保留原有三个格式入口，仅映射章显示本次字体选择
-    const footer = el("div", { className: "esj-format-actions" }, [btnTxt, btnEpub, btnHtml]);
+    const footer = el("div", { className: "esj-footer esj-format-actions" }, [btnTxt, btnEpub, btnHtml]);
 
-    const popup = el("div", { id: "esj-format" }, [el("style", {}, [FORMAT_CHOICE_STYLES]), header, infoBody, footer]);
+    const popup = el("div", { id: "esj-format" }, [header, infoBody, footer]);
 
     mountPageWindow(popup, closeAction);
 
@@ -196,11 +195,11 @@ export function showFormatChoice(data: CachedData): void {
             return;
         }
         exporting.add(format);
-        const originalBg = button.style.background;
         const oldTitle = activeExportTitle?.generated === document.title ? activeExportTitle.base : document.title;
         let generatedEpub = false;
         try {
             button.disabled = true;
+            button.setAttribute("aria-busy", "true");
             await exportBook(
                 data,
                 format,
@@ -210,7 +209,6 @@ export function showFormatChoice(data: CachedData): void {
                         button.textContent = t("export.generating");
                         if (format === "epub") {
                             generatedEpub = true;
-                            button.style.background = "#7ab8d6";
                             if (popup.isConnected && ownsTitle()) {
                                 const generated = t("export.documentTitle", { title: oldTitle });
                                 activeExportTitle = { base: oldTitle, generated };
@@ -226,7 +224,7 @@ export function showFormatChoice(data: CachedData): void {
         } finally {
             exporting.delete(format);
             button.disabled = false;
-            button.style.background = originalBg;
+            button.removeAttribute("aria-busy");
             if (generatedEpub && ownsTitle()) {
                 // 旧弹窗后台生成结束时，不覆盖后来任务或格式窗口的标题
                 document.title = oldTitle;
