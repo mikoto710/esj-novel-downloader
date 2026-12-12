@@ -67,7 +67,11 @@ function createGlyphLibrarySection(signal: AbortSignal): HTMLElement {
         if (canDownload) {
             const label = installed ? "settings.font.downloadVersion" : "settings.font.download";
             buttons.push(
-                button(downloadFailed ? "glyphLibrary.retryDownload" : label, () => void changeLibrary("download"))
+                button(
+                    downloadFailed ? "glyphLibrary.retryDownload" : label,
+                    () => void changeLibrary("download"),
+                    "esj-primary"
+                )
             );
         }
 

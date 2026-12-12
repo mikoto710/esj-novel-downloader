@@ -198,7 +198,7 @@
 }
 
 input:checked + .esj-slider {
-    background-color: var(--esj-blue);
+    background-color: var(--esj-accent);
 }
 
 .esj-switch:has(:disabled) {
