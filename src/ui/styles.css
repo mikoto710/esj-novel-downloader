@@ -48,7 +48,7 @@
     flex-direction: column;
     margin: 0;
     padding: 0;
-    border: 1px solid var(--esj-border);
+    border: none;
     border-radius: 8px;
     box-shadow: 0 4px 20px rgb(0 0 0 / 15%);
     overflow: auto;
