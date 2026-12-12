@@ -5,6 +5,17 @@ import type { CacheClearResult } from "../../src/app/cache-management";
 import { createDeferred } from "../support";
 import { IDBFactory } from "fake-indexeddb";
 
+async function clickCacheAction(key: "cache.action.stopClear" | "cache.action.clearAll") {
+    const { t } = await import("../../src/ui/locale");
+    const button = await vi.waitFor(() => {
+        const buttons = document.querySelectorAll<HTMLButtonElement>("#esj-cache-manager button");
+        const action = Array.from(buttons).find((button) => button.textContent === t(key));
+        if (!action) throw new Error("missing cache action " + key);
+        return action;
+    });
+    button.click();
+}
+
 it("applies a stop confirmation only to the task displayed on the cache card", async () => {
     vi.resetModules();
     vi.stubGlobal("indexedDB", new IDBFactory());
@@ -18,12 +29,7 @@ it("applies a stop confirmation only to the task displayed on the cache card", a
     let current = first.lock;
     try {
         createCacheManagerPopup();
-        const button = await vi.waitFor(() => {
-            const action = document.querySelector<HTMLButtonElement>(".esj-cache-item .esj-cache-action-danger");
-            if (!action) throw new Error("missing stop action");
-            return action;
-        });
-        button.click();
+        await clickCacheAction("cache.action.stopClear");
         await locks.releaseBookDownloadLock(first.lock);
         current = (await locks.acquireBookDownloadLock("100", "detail")).lock;
         document.querySelector<HTMLButtonElement>("#esj-cache-confirm-ok")!.click();
@@ -53,14 +59,7 @@ it("keeps the current batch clear error when an older cache manager finishes lat
 
     async function confirmBatchClear() {
         createCacheManagerPopup();
-        const clear = await vi.waitFor(() => {
-            const button = document.querySelector<HTMLButtonElement>("#esj-cache-manager .esj-cache-action-danger");
-            if (!button) {
-                throw new Error("missing batch clear action");
-            }
-            return button;
-        });
-        clear.click();
+        await clickCacheAction("cache.action.clearAll");
         document.querySelector<HTMLButtonElement>("#esj-cache-confirm-ok")!.click();
     }
 

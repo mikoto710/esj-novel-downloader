@@ -10,7 +10,7 @@ import { el, registerElementCleanup, removeElement } from "../dom";
 import { log } from "../../ui/log-view";
 import { showMessagePopup } from "./message";
 import { subscribeInterfaceLocaleChange, t } from "../locale";
-import { mountPageWindow, createCommonHeader, showDecisionDialog } from "./common";
+import { createCommonHeader, createConfirmationPopup, mountPageWindow, showDecisionDialog } from "./common";
 
 let disposeActiveCacheManagerSynchronizer: (() => void) | null = null;
 
@@ -54,88 +54,35 @@ function createBadge(text: string, className = ""): HTMLElement {
     return el("span", { className: `esj-cache-badge ${className}`.trim() }, [text]);
 }
 
-function createActionButton(text: string, onClick: () => Promise<void> | void, tone: "default" | "danger" = "default") {
-    return el(
-        "button",
-        {
-            className: `btn btn-sm esj-cache-action esj-cache-action-${tone}`,
-            onclick: onClick
-        },
-        [text]
-    );
+function createClearButton(text: string, onclick: () => Promise<void>) {
+    return el("button", { type: "button", className: "esj-danger-outline", onclick }, [text]);
 }
 
 // 确认缓存清理操作，关闭视为取消
 function showCacheConfirm(owner: HTMLElement, options: { title: string; message: string }): Promise<boolean> {
-    return showDecisionDialog({ dismissed: false, owner }, (finish) => {
-        const header = createCommonHeader(options.title, () => finish(false));
-
-        const body = el("div", { style: "padding:16px;font-size:14px;line-height:1.7;color:#333;" }, [options.message]);
-
-        const btnCancel = el(
-            "button",
-            {
-                id: "esj-cache-confirm-cancel",
-                style: "padding:8px 12px;background:#eee;border:1px solid #ccc;border-radius:6px;cursor:pointer;",
-                onclick: () => finish(false)
-            },
-            [t("common.cancel")]
-        );
-
-        const btnOk = el(
-            "button",
-            {
-                id: "esj-cache-confirm-ok",
-                style: "padding:8px 12px;background:#d9534f;color:#fff;border:none;border-radius:6px;cursor:pointer;",
-                onclick: () => finish(true)
-            },
-            [t("cache.action.clear")]
-        );
-
-        const footer = el(
-            "div",
-            {
-                style: "padding:12px;display:flex;justify-content:flex-end;gap:8px;"
-            },
-            [btnCancel, btnOk]
-        );
-
-        return el(
-            "div",
-            {
-                id: "esj-cache-confirm",
-                style: "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:380px;background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 0 18px rgba(0,0,0,0.28);z-index:1000000;display:flex;flex-direction:column;"
-            },
-            [header, body, footer]
-        );
-    });
+    return showDecisionDialog({ dismissed: false, owner }, (finish) =>
+        createConfirmationPopup(finish, {
+            id: "esj-cache-confirm",
+            title: options.title,
+            body: [options.message],
+            danger: true,
+            cancel: { id: "esj-cache-confirm-cancel", text: t("common.cancel") },
+            confirm: { id: "esj-cache-confirm-ok", text: t("cache.action.clear") }
+        })
+    );
 }
 
 // 展示活动任务保护或清理结果，等待用户关闭
 function showCacheProtectionNotice(owner: HTMLElement, message: string): Promise<void> {
-    return showDecisionDialog<void>({ dismissed: undefined, owner }, (finish) => {
-        return el(
-            "div",
-            {
-                id: "esj-cache-protection-notice",
-                style: "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:380px;background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 0 18px rgba(0,0,0,0.28);z-index:1000000;display:flex;flex-direction:column;"
-            },
-            [
-                createCommonHeader(t("cache.protection.title"), () => finish()),
-                el("div", { style: "padding:16px;font-size:14px;line-height:1.7;color:#333;" }, [message]),
-                el("div", { style: "padding:12px;display:flex;justify-content:flex-end;" }, [
-                    el(
-                        "button",
-                        {
-                            style: "padding:8px 12px;background:#eee;border:1px solid #ccc;border-radius:6px;cursor:pointer;",
-                            onclick: () => finish()
-                        },
-                        [t("common.close")]
-                    )
-                ])
-            ]
-        );
-    });
+    return showDecisionDialog<void>({ dismissed: undefined, owner }, (finish) =>
+        el("div", { id: "esj-cache-protection-notice" }, [
+            createCommonHeader(t("cache.protection.title"), () => finish()),
+            el("div", { className: "esj-body" }, [message]),
+            el("div", { className: "esj-footer" }, [
+                el("button", { type: "button", onclick: () => finish() }, [t("common.close")])
+            ])
+        ])
+    );
 }
 
 /**
@@ -172,24 +119,10 @@ export function createCacheManagerPopup(): void {
     };
 
     // 卡片列表独立滚动，标题和整页清理操作固定在上下两端
-    const listBox = el("div", {
-        className: "esj-cache-list",
-        style: "flex:1;min-height:0;padding:14px;background:#fafafa;overflow:auto;"
-    });
-
-    const footer = el("div", {
-        style: "padding:12px;display:flex;flex-wrap:wrap;flex-shrink:0;justify-content:space-between;gap:8px;border-top:1px solid #eee;background:#fff;border-radius:0 0 8px 8px;"
-    });
-
+    const listBox = el("div", { className: "esj-cache-list esj-body" });
+    const footer = el("div", { className: "esj-footer esj-compact" });
     const header = createCommonHeader(t("cache.title"), closeAction);
-    const popup = el(
-        "div",
-        {
-            id: "esj-cache-manager",
-            style: "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(620px,calc(100% - 16px));height:min(520px,calc(100dvh - 16px));box-sizing:border-box;background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 0 18px rgba(0,0,0,0.28);z-index:999999;display:flex;flex-direction:column;"
-        },
-        [header, listBox, footer]
-    );
+    const popup = el("div", { id: "esj-cache-manager" }, [header, listBox, footer]);
 
     // 应用层先筛出活动书籍，存储事务再复核写入任务；界面按清理结果反馈
     async function clearCaches(includeRuntime: boolean): Promise<void> {
@@ -228,36 +161,20 @@ export function createCacheManagerPopup(): void {
             return;
         }
         listBox.replaceChildren();
-        footer.replaceChildren();
-
-        // 左侧刷新缓存列表，右侧按清理范围分组
-        const leftActions = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;" });
-        const rightActions = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;" });
-
-        leftActions.appendChild(
-            createActionButton(t("cache.action.refresh"), async () => {
-                await renderList();
-            })
-        );
 
         // 列表为空时也允许重试清理未显示的旧缓存
-        rightActions.appendChild(createActionButton(t("cache.action.clearPersistent"), () => clearCaches(false)));
-        rightActions.appendChild(createActionButton(t("cache.action.clearAll"), () => clearCaches(true), "danger"));
-
-        footer.append(leftActions, rightActions);
+        footer.replaceChildren(
+            el("button", { id: "esj-cache-refresh", type: "button", onclick: renderList }, [t("cache.action.refresh")]),
+            createClearButton(t("cache.action.clearPersistent"), () => clearCaches(false)),
+            createClearButton(t("cache.action.clearAll"), () => clearCaches(true))
+        );
 
         if (incomplete) {
-            listBox.appendChild(el("p", { role: "status" }, [t("cache.listIncomplete")]));
-        } else if (items.length === 0) {
             listBox.appendChild(
-                el(
-                    "div",
-                    {
-                        style: "height:100%;display:flex;align-items:center;justify-content:center;color:#666;font-size:14px;"
-                    },
-                    [t("cache.empty")]
-                )
+                el("p", { role: "status", className: "esj-notice esj-warning" }, [t("cache.listIncomplete")])
             );
+        } else if (items.length === 0) {
+            listBox.appendChild(el("div", { className: "esj-empty" }, [t("cache.empty")]));
             return;
         }
 
@@ -308,20 +225,20 @@ function createCacheItem(item: CacheListItem, popup: HTMLElement, rerender: () =
     const actions = createCacheItemActions(item, popup, rerender);
 
     // 卡片按书籍信息、缓存章节数、状态徽标、进度和操作排列
-    const title = el("div", { style: "font-weight:bold;color:#333;word-break:break-word;" }, [item.bookName]);
-    const author = el("div", { style: "margin-top:6px;font-size:12px;color:#666;word-break:break-word;" }, [
+    const title = el("strong", {}, [item.bookName]);
+    const author = el("div", { className: "esj-muted" }, [
         t("cache.item.author", { author: item.author || "-", bookId: item.bookId })
     ]);
-    const progressSummary = el("div", { style: "margin-top:4px;font-size:12px;color:#666;" }, [
+    const progressSummary = el("div", { className: "esj-muted" }, [
         t("cache.item.progress", { progress: formatProgress(item), time: formatTime(item.updatedAt) })
     ]);
-    const source = el("div", { style: "margin-top:4px;font-size:12px;color:#666;word-break:break-word;" }, [
+    const source = el("div", { className: "esj-muted" }, [
         t("cache.item.source", {
             source: item.sourcePageType,
             url: item.pageUrl ? ` | ${item.pageUrl}` : ""
         })
     ]);
-    const content = el("div", { style: "flex:1;min-width:0;" }, [
+    return el("div", { className: "esj-cache-item" }, [
         title,
         author,
         progressSummary,
@@ -330,26 +247,11 @@ function createCacheItem(item: CacheListItem, popup: HTMLElement, rerender: () =
         progressTrack,
         actions
     ]);
-    const row = el("div", { style: "display:flex;justify-content:space-between;gap:12px;align-items:flex-start;" }, [
-        content
-    ]);
-
-    return el(
-        "div",
-        {
-            className: "esj-cache-item",
-            style: "background:#fff;border:1px solid #e5e5e5;border-radius:8px;padding:12px;margin-bottom:10px;"
-        },
-        [row]
-    );
 }
 
 function createCacheItemBadges(item: CacheListItem): HTMLElement {
     // 徽标分别说明存储来源、任务状态和本页是否已有可导出结果
-    const badges = el("div", {
-        className: "esj-cache-badges",
-        style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"
-    });
+    const badges = el("div", { className: "esj-cache-badges" });
 
     if (item.sources.includes("indexeddb")) {
         badges.appendChild(createBadge("IndexedDB"));
@@ -357,7 +259,7 @@ function createCacheItemBadges(item: CacheListItem): HTMLElement {
     if (item.sources.includes("runtime")) {
         badges.appendChild(createBadge(t("cache.badge.runtime"), "runtime"));
     }
-    badges.appendChild(createBadge(getStatusText(item), "status"));
+    badges.appendChild(createBadge(getStatusText(item), item.status));
     if (item.activeTaskId) {
         badges.appendChild(createBadge(t("cache.badge.crossPage"), "runtime"));
     }
@@ -378,15 +280,8 @@ function createCacheItemProgress(item: CacheListItem): HTMLElement {
             : 0;
 
     // 以整书章数展示管理进度，分子可包含已处理但未保存的章节
-    const progressBar = el("div", { className: "esj-cache-progress-bar", style: `width:${percent}%;` });
-    return el(
-        "div",
-        {
-            className: "esj-cache-progress-track",
-            style: "margin-top:8px;width:100%;height:10px;background:#e9ecef;border-radius:999px;overflow:hidden;"
-        },
-        [progressBar]
-    );
+    const progressBar = el("div", { style: `width:${percent}%;` });
+    return el("div", { className: "esj-progress-track" }, [progressBar]);
 }
 
 function createCacheItemActions(item: CacheListItem, popup: HTMLElement, rerender: () => Promise<void>): HTMLElement {
@@ -452,22 +347,20 @@ function createCacheItemActions(item: CacheListItem, popup: HTMLElement, rerende
     }
 
     // 活动任务只提供停止并清除，空闲记录才按持久或本页来源清理
-    const actions = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;" });
+    const actions = el("div", { className: "esj-cache-actions esj-compact" });
     const { activeTaskId } = item;
     if (activeTaskId) {
-        actions.appendChild(
-            createActionButton(t("cache.action.stopClear"), () => stopAndClearItem(activeTaskId), "danger")
-        );
+        actions.appendChild(createClearButton(t("cache.action.stopClear"), () => stopAndClearItem(activeTaskId)));
     } else if (item.sources.includes("indexeddb")) {
-        actions.appendChild(createActionButton(t("cache.action.clearIndexedDb"), () => clearItem("indexeddb")));
+        actions.appendChild(createClearButton(t("cache.action.clearIndexedDb"), () => clearItem("indexeddb")));
     }
 
     if (!activeTaskId && item.sources.includes("runtime")) {
-        actions.appendChild(createActionButton(t("cache.action.clearRuntime"), () => clearItem("runtime")));
+        actions.appendChild(createClearButton(t("cache.action.clearRuntime"), () => clearItem("runtime")));
     }
 
     if (!activeTaskId && item.sources.length > 1) {
-        actions.appendChild(createActionButton(t("cache.action.clearItemAll"), () => clearItem("all"), "danger"));
+        actions.appendChild(createClearButton(t("cache.action.clearItemAll"), () => clearItem("all")));
     }
 
     return actions;

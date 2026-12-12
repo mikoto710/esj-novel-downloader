@@ -9,7 +9,7 @@ import type { DownloadFormat } from "../../export/filename";
 import type { DownloadHistoryItem } from "../../storage/history";
 import { el, registerElementCleanup, removeElement } from "../dom";
 import { subscribeInterfaceLocaleChange, t } from "../locale";
-import { mountPageWindow, createCommonHeader, showDecisionDialog } from "./common";
+import { createCommonHeader, createConfirmationPopup, mountPageWindow, showDecisionDialog } from "./common";
 import { createDownloadHistoryTable } from "./download-history-table";
 import { showMessagePopup } from "./message";
 
@@ -21,42 +21,16 @@ function selectOptions(values: Array<[string, string]>): HTMLElement[] {
 
 // 确认清空全部下载记录，关闭视为取消
 function showHistoryClearConfirm(owner: HTMLElement): Promise<boolean> {
-    return showDecisionDialog({ dismissed: false, owner }, (finish) => {
-        const header = createCommonHeader(t("history.confirm.title"), () => finish(false));
-        const cancelButton = el(
-            "button",
-            {
-                style: "padding:8px 12px;background:#eee;border:1px solid #ccc;border-radius:6px;cursor:pointer;",
-                onclick: () => finish(false)
-            },
-            [t("common.cancel")]
-        );
-        const confirmButton = el(
-            "button",
-            {
-                style: "padding:8px 12px;background:#d9534f;color:#fff;border:none;border-radius:6px;cursor:pointer;",
-                onclick: () => finish(true)
-            },
-            [t("history.action.clear")]
-        );
-        return el(
-            "div",
-            {
-                id: "esj-download-history-confirm",
-                style: "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:380px;background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 0 18px rgba(0,0,0,.28);z-index:1000000;display:flex;flex-direction:column;"
-            },
-            [
-                header,
-                el("div", { style: "padding:16px;font-size:14px;line-height:1.7;color:#333;" }, [
-                    t("history.confirm.message")
-                ]),
-                el("div", { style: "padding:12px;display:flex;justify-content:flex-end;gap:8px;" }, [
-                    cancelButton,
-                    confirmButton
-                ])
-            ]
-        );
-    });
+    return showDecisionDialog({ dismissed: false, owner }, (finish) =>
+        createConfirmationPopup(finish, {
+            id: "esj-download-history-confirm",
+            title: t("history.confirm.title"),
+            body: [t("history.confirm.message")],
+            danger: true,
+            cancel: { text: t("common.cancel") },
+            confirm: { text: t("history.action.clear") }
+        })
+    );
 }
 
 /**
@@ -88,7 +62,7 @@ export function createDownloadHistoryPopup(): void {
     // 三个筛选器只改变当前展示，记录本身仍保留在完整列表中
     const scopeSelect = el(
         "select",
-        { style: "padding:6px;border:1px solid #ccc;border-radius:5px;" },
+        {},
         selectOptions([
             ["all", t("history.filter.allType")],
             ["book", t("history.filter.book")],
@@ -98,7 +72,7 @@ export function createDownloadHistoryPopup(): void {
     );
     const formatSelect = el(
         "select",
-        { style: "padding:6px;border:1px solid #ccc;border-radius:5px;" },
+        {},
         selectOptions([
             ["all", t("history.filter.allFormat")],
             ["txt", "TXT"],
@@ -108,7 +82,7 @@ export function createDownloadHistoryPopup(): void {
     );
     const sourceSelect = el(
         "select",
-        { style: "padding:6px;border:1px solid #ccc;border-radius:5px;" },
+        {},
         selectOptions([
             ["all", t("history.filter.allSource")],
             ["detail", t("history.source.detail")],
@@ -116,11 +90,9 @@ export function createDownloadHistoryPopup(): void {
             ["single", t("history.source.single")]
         ])
     );
-    const summary = el("span", { style: "margin-left:auto;color:#666;font-size:12px;" });
+    const summary = el("span", { className: "esj-muted" });
     const historyTable = createDownloadHistoryTable((id) => refreshAfterDeletion(removeDownloadHistory(id)));
-    const listBox = el("div", { style: "flex:1;min-height:0;overflow:auto;padding:0 16px 16px;" }, [
-        historyTable.element
-    ]);
+    const listBox = el("div", { className: "esj-history-list esj-compact" }, [historyTable.element]);
     let items: DownloadHistoryItem[] = [];
 
     async function refreshHistory(): Promise<void> {
@@ -184,7 +156,8 @@ export function createDownloadHistoryPopup(): void {
         "button",
         {
             id: "esj-history-clear",
-            style: "padding:8px 12px;background:#d9534f;color:#fff;border:0;border-radius:6px;cursor:pointer;",
+            type: "button",
+            className: "esj-danger-outline",
             onclick: clearHistory
         },
         [t("history.action.clearAll")]
@@ -193,42 +166,26 @@ export function createDownloadHistoryPopup(): void {
         "button",
         {
             id: "esj-history-refresh",
-            style: "padding:8px 12px;background:#f5f5f5;color:#333;border:1px solid #ccc;border-radius:6px;cursor:pointer;",
+            type: "button",
             onclick: refreshHistory
         },
         [t("cache.action.refresh")]
     );
 
-    const filters = el("div", { style: "padding:14px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;" }, [
-        scopeSelect,
-        formatSelect,
-        sourceSelect,
-        summary
-    ]);
+    const filters = el("div", { className: "esj-history-filters" }, [scopeSelect, formatSelect, sourceSelect, summary]);
     const closeButton = el(
         "button",
         {
             id: "esj-history-close",
-            style: "padding:8px 12px;background:#eee;border:1px solid #ccc;border-radius:6px;cursor:pointer;",
+            type: "button",
             onclick: close
         },
         [t("common.close")]
     );
-    const actions = el(
-        "div",
-        { style: "padding:12px 16px;border-top:1px solid #eee;display:flex;justify-content:space-between;" },
-        [el("div", { style: "display:flex;gap:8px;" }, [refreshButton, clearButton]), closeButton]
-    );
+    const actions = el("div", { className: "esj-footer esj-compact" }, [refreshButton, clearButton, closeButton]);
 
     // 筛选栏和底部操作固定，长记录列表在中间区域滚动
-    const popup = el(
-        "div",
-        {
-            id: "esj-download-history",
-            style: "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(960px,calc(100vw - 32px));height:min(640px,calc(100vh - 32px));background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 0 18px rgba(0,0,0,.28);z-index:999999;display:flex;flex-direction:column;"
-        },
-        [header, filters, listBox, actions]
-    );
+    const popup = el("div", { id: "esj-download-history" }, [header, filters, listBox, actions]);
     mountPageWindow(popup, close);
     registerElementCleanup(popup, dispose);
     disposeActiveHistoryPopup = dispose;

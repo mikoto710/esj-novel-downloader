@@ -1,0 +1,304 @@
+/* 管理窗口的操作栏和空状态 */
+#esj-cache-refresh,
+#esj-diagnostic-refresh {
+    margin-right: auto;
+}
+
+#esj-history-close {
+    margin-left: auto;
+}
+
+.esj-empty {
+    padding: 32px 12px;
+    text-align: center;
+    color: var(--esj-muted);
+}
+
+/* 缓存卡片 */
+#esj-cache-manager {
+    width: 620px;
+    height: 520px;
+}
+
+.esj-cache-list {
+    flex: 1;
+    background: var(--esj-surface);
+}
+
+.esj-cache-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px;
+    background: var(--esj-bg);
+    border: 1px solid var(--esj-border);
+    border-radius: 8px;
+}
+
+.esj-cache-item + .esj-cache-item {
+    margin-top: 10px;
+}
+
+.esj-cache-item .esj-muted,
+.esj-cache-badge {
+    font-size: 12px;
+}
+
+.esj-cache-badges,
+.esj-cache-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.esj-cache-badge {
+    padding: 3px 9px;
+    border-radius: 999px;
+    color: var(--esj-blue);
+    background: var(--esj-tint);
+}
+
+.esj-cache-badge.runtime,
+.esj-cache-badge.cancelled {
+    color: var(--esj-muted);
+    background: var(--esj-surface);
+}
+
+.esj-cache-badge.export-ready,
+.esj-cache-badge.ready {
+    color: var(--esj-success);
+    background: color-mix(in srgb, var(--esj-success) 10%, var(--esj-bg));
+}
+
+.esj-cache-badge.legacy {
+    color: var(--esj-danger);
+    background: var(--esj-danger-bg);
+}
+
+.esj-cache-item .esj-progress-track {
+    margin-top: 4px;
+}
+
+/* 下载记录保留列宽调整，窄屏在列表内横向滚动 */
+#esj-download-history {
+    width: 960px;
+    height: 640px;
+}
+
+.esj-history-filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+}
+
+.esj-history-filters .esj-muted {
+    font-size: 12px;
+    margin-left: auto;
+}
+
+.esj-history-list {
+    flex: 1;
+    overflow: auto;
+    overscroll-behavior: contain;
+    margin: 0 16px 12px;
+}
+
+.esj-history-list table {
+    width: 100%;
+    min-width: 900px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    color: inherit;
+    font-size: 13px;
+}
+
+.esj-history-list thead {
+    position: sticky;
+    top: 0;
+    background: var(--esj-surface);
+    z-index: 1;
+}
+
+.esj-history-list :is(th, td) {
+    position: relative;
+    padding: 8px;
+    border-bottom: 1px solid var(--esj-border);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.esj-history-list :is(th, td):last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+    background: var(--esj-bg);
+    text-align: center;
+    box-shadow: -1px 0 var(--esj-border);
+}
+
+.esj-history-list th:last-child:not([colspan]) {
+    z-index: 3;
+    background: var(--esj-surface);
+}
+
+.esj-history-column-label {
+    display: block;
+}
+
+.esj-history-column-label,
+.esj-history-list td:not(:last-child),
+.esj-diagnostic-book {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.esj-history-column-resizer {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    width: 8px;
+    height: 100%;
+    cursor: col-resize;
+    z-index: 2;
+    background: linear-gradient(
+        to right,
+        transparent 3px,
+        var(--esj-border) 3px,
+        var(--esj-border) 4px,
+        transparent 4px
+    );
+}
+
+.esj-history-list td:last-child {
+    padding-inline: 2px;
+}
+
+.esj-history-actions {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    white-space: normal;
+}
+
+.esj-history-list .esj-empty {
+    display: inline-block;
+    position: sticky;
+    left: 0;
+    width: min(100%, 100vw - 60px);
+}
+
+/* 诊断会话与详情 */
+#esj-diagnostics {
+    width: 760px;
+    height: 560px;
+    z-index: 1000003;
+}
+
+#esj-diagnostic-clear-confirm {
+    z-index: 1000004;
+}
+
+.esj-diagnostic-retention,
+.esj-diagnostic-section {
+    padding: 8px 12px;
+    color: var(--esj-muted);
+    font-size: 12px;
+}
+
+.esj-diagnostic-retention {
+    border-bottom: 1px solid var(--esj-border);
+}
+
+.esj-diagnostic-section {
+    font-weight: 600;
+}
+
+.esj-diagnostic-content {
+    flex: 1;
+    min-height: 96px;
+    display: grid;
+    grid-template-columns: 36% minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+}
+
+#esj-diagnostic-list {
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--esj-surface);
+    border-right: 1px solid var(--esj-border);
+}
+
+#esj-diagnostic-list button {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    border-bottom: 1px solid var(--esj-border);
+    border-radius: 0;
+    background: var(--esj-bg);
+    text-align: left;
+    color: var(--esj-text);
+    outline-offset: -2px;
+}
+
+#esj-diagnostic-list button[aria-pressed="true"] {
+    background: var(--esj-tint);
+    box-shadow: inset 3px 0 var(--esj-blue);
+}
+
+#esj-diagnostics .esj-muted {
+    font-size: 12px;
+}
+
+#esj-diagnostic-detail > * + * {
+    margin-top: 8px;
+    display: block;
+}
+
+.esj-diagnostic-title {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+@media (max-width: 640px) and (min-height: 460px) {
+    .esj-diagnostic-content {
+        min-height: 180px;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) minmax(0, 2fr);
+    }
+
+    #esj-diagnostic-list {
+        border-right: none;
+        border-bottom: 1px solid var(--esj-border);
+    }
+}
+
+@media (max-width: 480px) {
+    .esj-history-filters {
+        padding: 10px;
+    }
+
+    .esj-history-filters select {
+        flex: 1 1 auto;
+        padding-inline: 2px;
+    }
+
+    .esj-history-list {
+        margin-inline: 10px;
+    }
+
+    #esj-diagnostics .esj-footer,
+    #esj-cache-manager .esj-footer {
+        justify-content: flex-start;
+        padding-inline: 10px;
+    }
+
+    #esj-cache-refresh,
+    #esj-diagnostic-refresh {
+        margin-right: 0;
+    }
+}

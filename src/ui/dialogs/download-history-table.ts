@@ -24,15 +24,15 @@ const HISTORY_MIN_COLUMN_WIDTH = 48;
 
 // 同一列定义生成宽度和表头，最后一列不设置拖拽分隔柄
 const HISTORY_COLUMNS: Array<[Parameters<typeof t>[0], string]> = [
-    ["history.column.book", "21%"],
-    ["history.column.author", "12%"],
-    ["history.column.type", "9%"],
+    ["history.column.book", "18%"],
+    ["history.column.author", "10%"],
+    ["history.column.type", "8%"],
     ["history.column.format", "8%"],
     ["history.column.source", "8%"],
-    ["history.column.chapter", "14%"],
+    ["history.column.chapter", "13%"],
     ["history.column.image", "9%"],
-    ["history.column.time", "12%"],
-    ["history.column.action", "7%"]
+    ["history.column.time", "13%"],
+    ["history.column.action", "13%"]
 ];
 
 function sourceLabel(source: SourcePageType): string {
@@ -95,14 +95,7 @@ function chapterStatusText(item: DownloadHistoryItem): string {
 }
 
 function createHistoryCell(text: string, title = text): HTMLTableCellElement {
-    return el(
-        "td",
-        {
-            title,
-            style: "padding:10px 8px;border-bottom:1px solid #eee;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
-        },
-        [text]
-    );
+    return el("td", { title }, [text]);
 }
 
 function createHistoryRow(item: DownloadHistoryItem, onRemove: (id: string) => Promise<void>): HTMLElement {
@@ -110,7 +103,7 @@ function createHistoryRow(item: DownloadHistoryItem, onRemove: (id: string) => P
         "button",
         {
             title: t("history.action.open"),
-            style: "border:0;background:none;color:#2b9bd7;cursor:pointer;padding:2px 4px;",
+            type: "button",
             onclick: () => window.open(item.pageUrl, "_blank", "noopener")
         },
         [t("history.column.source")]
@@ -119,7 +112,8 @@ function createHistoryRow(item: DownloadHistoryItem, onRemove: (id: string) => P
         "button",
         {
             title: t("history.action.delete"),
-            style: "border:0;background:none;color:#d9534f;cursor:pointer;padding:2px 4px;",
+            type: "button",
+            className: "esj-danger-outline",
             onclick: () => onRemove(item.id)
         },
         [t("history.action.deleteShort")]
@@ -143,15 +137,7 @@ function createHistoryRow(item: DownloadHistoryItem, onRemove: (id: string) => P
         createHistoryCell(chapterStatusText(item)),
         createHistoryCell(imageStatusText(item)),
         createHistoryCell(formatTime(item.exportedAt)),
-        el("td", { style: "padding:10px 8px;border-bottom:1px solid #eee;" }, [
-            el(
-                "div",
-                {
-                    style: "display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;"
-                },
-                [openButton, deleteButton]
-            )
-        ])
+        el("td", {}, [el("div", { className: "esj-history-actions" }, [openButton, deleteButton])])
     ]);
 }
 
@@ -240,18 +226,11 @@ function createColumnHeader([key]: [Parameters<typeof t>[0], string], index: num
         children.push(
             el("span", {
                 className: "esj-history-column-resizer",
-                "aria-hidden": "true",
-                style: "position:absolute;top:0;right:-4px;width:8px;height:100%;cursor:col-resize;z-index:2;background:linear-gradient(to right,transparent 3px,#ccc 3px,#ccc 4px,transparent 4px);"
+                "aria-hidden": "true"
             })
         );
     }
-    return el(
-        "th",
-        {
-            style: `position:relative;padding:10px 8px;text-align:${index === 8 ? "center" : "left"};border-bottom:1px solid #ddd;white-space:nowrap;`
-        },
-        children
-    );
+    return el("th", {}, children);
 }
 
 /**
@@ -264,14 +243,8 @@ export function createDownloadHistoryTable(onRemove: (id: string) => Promise<voi
         {},
         HISTORY_COLUMNS.map(([, width]) => el("col", { style: `width:${width};` }))
     );
-    const tableHeader = el("thead", { style: "position:sticky;top:0;background:#f7f7f7;z-index:1;" }, [
-        el("tr", {}, HISTORY_COLUMNS.map(createColumnHeader))
-    ]);
-    const element = el("table", { style: "width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;" }, [
-        columnGroup,
-        tableHeader,
-        tableBody
-    ]);
+    const tableHeader = el("thead", {}, [el("tr", {}, HISTORY_COLUMNS.map(createColumnHeader))]);
+    const element = el("table", {}, [columnGroup, tableHeader, tableBody]);
     const disposeColumnResize = enableHistoryColumnResize(element);
 
     function render(items: readonly DownloadHistoryItem[]): void {
@@ -280,7 +253,9 @@ export function createDownloadHistoryTable(onRemove: (id: string) => Promise<voi
         if (items.length === 0) {
             tableBody.appendChild(
                 el("tr", {}, [
-                    el("td", { colspan: 9, style: "padding:48px;text-align:center;color:#777;" }, [t("history.empty")])
+                    el("td", { colspan: HISTORY_COLUMNS.length }, [
+                        el("span", { className: "esj-empty" }, [t("history.empty")])
+                    ])
                 ])
             );
             return;
