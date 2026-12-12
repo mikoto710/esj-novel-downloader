@@ -87,7 +87,7 @@ describe("diagnostic history UI", () => {
     });
 
     it("cleans automatic refresh and its settings lock after external removal", async () => {
-        vi.useFakeTimers();
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
         const settingsTrigger = document.createElement("button");
         settingsTrigger.className = "esj-settings-trigger";
         document.body.appendChild(settingsTrigger);

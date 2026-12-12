@@ -19,7 +19,7 @@ function createGlyphLibrarySection(signal: AbortSignal): HTMLElement {
     const info = el("p", { className: "esj-settings-description" });
     const available = el("p", { className: "esj-settings-description", hidden: "" });
     const notice = el("p", { className: "esj-font-notice", role: "status", tabindex: "-1" });
-    const actions = el("div", { className: "esj-font-actions" });
+    const actions = el("div", { className: "esj-font-actions esj-compact" });
     const addressContainer = el("div");
     const section = el("section", { className: "esj-font-library" }, [
         bindInterfaceText(el("h2"), "settings.font.library"),
@@ -31,8 +31,8 @@ function createGlyphLibrarySection(signal: AbortSignal): HTMLElement {
     ]);
     const isActive = () => !signal.aborted && section.isConnected && section.closest("dialog")?.open;
 
-    function button(label: LocaleKey, onclick: () => void): HTMLElement {
-        return bindInterfaceText(el("button", { className: "esj-font-button", type: "button", onclick }), label);
+    function button(label: LocaleKey, onclick: () => void, className = ""): HTMLElement {
+        return bindInterfaceText(el("button", { className, type: "button", onclick }), label);
     }
 
     function renderNotice(label: LocaleKey | undefined, buttons: HTMLElement[], params?: LocaleMessageParams): void {
@@ -77,17 +77,20 @@ function createGlyphLibrarySection(signal: AbortSignal): HTMLElement {
             button("glyphLibrary.import", () => fileInput.click()),
             fileInput
         );
-        const copy = downloadFailed ? createGlyphDownloadCopy(notice, "esj-font-button") : null;
+        const copy = downloadFailed ? createGlyphDownloadCopy(notice) : null;
         if (copy) {
             buttons.push(copy.button);
         }
         if (installed) {
             buttons.push(
-                button("settings.font.remove", () =>
-                    renderNotice("settings.font.removePrompt", [
-                        button("common.cancel", () => showActions()),
-                        button("settings.font.removeConfirm", () => void changeLibrary("remove"))
-                    ])
+                button(
+                    "settings.font.remove",
+                    () =>
+                        renderNotice("settings.font.removePrompt", [
+                            button("common.cancel", () => showActions()),
+                            button("settings.font.removeConfirm", () => void changeLibrary("remove"), "esj-danger")
+                        ]),
+                    "esj-danger-outline"
                 )
             );
         }
@@ -218,19 +221,19 @@ export function showFontSettings(
         "dialog",
         {
             id: "esj-font-settings",
-            className: "esj-settings-window",
+            className: "esj-window",
             "aria-labelledby": heading.id
         },
         [
             header,
-            el("div", { className: "esj-font-body" }, [
+            el("div", { className: "esj-body" }, [
                 options,
                 bindInterfaceText(el("p", { className: "esj-settings-description" }), "settings.font.note"),
                 modeStatus,
                 createGlyphLibrarySection(controller.signal)
             ]),
-            el("form", { method: "dialog", className: "esj-font-footer", onsubmit: abort }, [
-                bindInterfaceText(el("button", { className: "esj-font-button", type: "submit" }), "settings.font.back")
+            el("form", { method: "dialog", className: "esj-footer", onsubmit: abort }, [
+                bindInterfaceText(el("button", { type: "submit" }), "settings.font.back")
             ])
         ]
     );

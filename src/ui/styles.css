@@ -16,11 +16,6 @@
     font-family: sans-serif;
 }
 
-/* 按钮通用 */
-.btn {
-    cursor: pointer;
-}
-
 #esj-protected-chapter {
     font-family: sans-serif;
 }
@@ -229,113 +224,317 @@
     background: #c54541;
 }
 
-/* 开关样式 */
-.esj-switch {
-    position: relative;
-    display: inline-block;
-    width: 44px;
-    height: 24px;
-    vertical-align: middle;
-}
-
-.esj-switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.esj-slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: #ccc;
-    transition: 0.4s;
-    border-radius: 24px;
-}
-
-.esj-slider:before {
-    position: absolute;
-    content: "";
-    height: 18px;
-    width: 18px;
-    left: 3px;
-    bottom: 3px;
-    background-color: white;
-    transition: 0.4s;
-    border-radius: 50%;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-}
-
-input:checked + .esj-slider {
-    background-color: #2b9bd7; /* ESJ 蓝色 */
-}
-
-input:focus + .esj-slider {
-    box-shadow: 0 0 1px #2b9bd7;
-}
-
-input:checked + .esj-slider:before {
-    transform: translateX(20px);
-}
-
-dialog.esj-recovery-dialog {
-    width: min(448px, calc(100vw - 24px));
-    max-height: calc(100dvh - 24px);
-    padding: 0;
-    box-sizing: border-box;
-    border: 1px solid #8888;
-    border-radius: 8px;
-    background: Canvas;
-    color: CanvasText;
-    font: inherit;
-    box-shadow: 0 4px 24px #0005;
-    overscroll-behavior: contain;
-}
-dialog.esj-recovery-dialog[open] {
-    display: flex;
+/* 仅在脚本窗口内设置主题和控件，页面入口沿用站点样式 */
+.esj-window {
+    color-scheme: light;
+    --esj-bg: #fff;
+    --esj-surface: #f4f7f9;
+    --esj-text: #243746;
+    --esj-muted: #516573;
+    --esj-border: #d6dfe4;
+    --esj-blue: #12638b;
+    --esj-tint: #eaf4f9;
+    --esj-header: #12638b;
+    --esj-success: #217745;
+    --esj-danger: #c62828;
+    --esj-danger-bg: #fff0f0;
+    --esj-warning: #874900;
+    --esj-warning-bg: #fff7e6;
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    z-index: 999999;
+    width: 400px;
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 20px);
     flex-direction: column;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--esj-border);
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgb(0 0 0 / 15%);
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--esj-bg);
+    color: var(--esj-text);
+    font:
+        14px/1.5 system-ui,
+        sans-serif;
+    text-align: left;
+    overflow-wrap: anywhere;
+    accent-color: var(--esj-blue);
 }
-dialog.esj-recovery-dialog::backdrop {
-    background: #0005;
+
+@media (prefers-color-scheme: dark) {
+    .esj-window {
+        color-scheme: dark;
+        --esj-bg: #191c1e;
+        --esj-surface: #22282c;
+        --esj-text: #e8e7e3;
+        --esj-muted: #b2b6b8;
+        --esj-border: #485158;
+        --esj-blue: #90d7fa;
+        --esj-tint: #293944;
+        --esj-header: #216f97;
+        --esj-success: #89d8a6;
+        --esj-danger: #ffaaa6;
+        --esj-danger-bg: #442629;
+        --esj-warning: #ffca83;
+        --esj-warning-bg: #352d1d;
+    }
+}
+
+.esj-window,
+.esj-window * {
+    box-sizing: border-box;
+}
+
+.esj-window[open],
+div.esj-window {
+    display: flex;
+}
+
+.esj-window [hidden] {
+    display: none !important;
+}
+
+.esj-window::backdrop {
+    background: rgb(0 0 0 / 30%);
     overflow: hidden;
     overscroll-behavior: contain;
 }
-.esj-recovery-body {
-    padding: 14px 16px;
-    font-size: 14px;
-    line-height: 1.55;
-    overflow-y: auto;
+
+.esj-decision {
+    z-index: 1000001;
 }
+
+.esj-confirm,
+.esj-recovery-dialog,
+.esj-message-details,
+#esj-font-settings {
+    width: 448px;
+}
+
+.esj-body {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 14px 16px;
+}
+
+.esj-footer {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    border-top: 1px solid var(--esj-border);
+    margin: 0;
+    padding: 10px 16px;
+}
+
+/* 表单和操作按钮 */
+.esj-window label {
+    margin: 0;
+    color: inherit;
+    font: inherit;
+}
+
+.esj-window button,
+.esj-window select,
+.esj-window input:where([type="number"], [type="text"], [type="password"], [type="search"]) {
+    margin: 0;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    height: auto;
+    padding: 5px 8px;
+    border: 1px solid var(--esj-border);
+    border-radius: 4px;
+    background: var(--esj-bg);
+    color: var(--esj-text);
+    box-shadow: none;
+    font: inherit;
+    text-transform: none;
+}
+
+.esj-window button {
+    appearance: none;
+    padding-inline: 12px;
+    cursor: pointer;
+    color: var(--esj-blue);
+    background: var(--esj-tint);
+    font-weight: 500;
+}
+
+.esj-window button.esj-compact,
+.esj-window .esj-compact button {
+    min-height: 32px;
+    padding-inline: 8px;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.esj-window .esj-primary,
+.esj-window .esj-danger {
+    background: var(--esj-blue);
+    color: var(--esj-bg);
+    border-color: transparent;
+    font-weight: 600;
+}
+
+.esj-window .esj-danger {
+    background: var(--esj-danger);
+}
+
+.esj-window .esj-danger-outline {
+    border-color: var(--esj-danger);
+    color: var(--esj-danger);
+    background: var(--esj-bg);
+}
+
+.esj-window .esj-caution,
+.esj-notice.esj-warning {
+    color: var(--esj-warning);
+    background: var(--esj-warning-bg);
+    border-color: color-mix(in srgb, var(--esj-warning) 45%, var(--esj-bg));
+}
+
+.esj-window button:enabled:hover {
+    filter: brightness(0.93);
+}
+
+.esj-window button:enabled:active {
+    filter: brightness(0.85);
+}
+
+.esj-window button:disabled {
+    color: var(--esj-muted);
+    background: var(--esj-surface);
+    border-color: var(--esj-border);
+    cursor: not-allowed;
+    opacity: 0.75;
+}
+
+.esj-window button[aria-busy="true"] {
+    cursor: progress;
+}
+
+.esj-window :focus-visible,
+.esj-window .esj-switch:has(:focus-visible) {
+    outline: 2px solid var(--esj-blue);
+    outline-offset: 2px;
+}
+
+.esj-full-width {
+    width: 100%;
+}
+
+/* 标题栏与窗口操作 */
+.esj-common-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px 8px 16px;
+    background: var(--esj-header);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.esj-draggable {
+    cursor: move;
+    user-select: none;
+}
+
+.esj-common-header > div {
+    display: flex;
+    gap: 4px;
+    flex: none;
+}
+
+.esj-window .esj-common-header button {
+    padding: 0;
+    width: 32px;
+    min-height: 32px;
+    background: transparent;
+    color: inherit;
+    border-color: transparent;
+    outline-color: currentColor;
+}
+
+.esj-window .esj-common-header button:hover {
+    background: rgb(255 255 255 / 20%);
+}
+
+/* 提示、日志与还原进度 */
+#esj-message-popup {
+    z-index: 1000005;
+}
+
+.esj-notice {
+    padding: 8px 10px;
+    border: 1px solid var(--esj-border);
+    border-radius: 4px;
+    color: var(--esj-blue);
+    background: var(--esj-tint);
+    font-size: 13px;
+}
+
+.esj-notice.esj-error {
+    color: var(--esj-danger);
+    background: var(--esj-danger-bg);
+    border-color: var(--esj-danger);
+}
+
+.esj-log-box {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--esj-border);
+    border-radius: 4px;
+    background: var(--esj-surface);
+    color: var(--esj-text);
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 13px/1.6 monospace;
+}
+
+#esj-message-summary {
+    white-space: pre-wrap;
+}
+
+#esj-message-details,
+#esj-mapping-inflight-warning,
 .esj-recovery-body > * + * {
     margin-top: 8px;
 }
+
 .esj-recovery-body ol {
     max-height: 34dvh;
     overflow-y: auto;
     padding-inline-start: 2em;
-    overflow-wrap: anywhere;
 }
+
 .esj-recovery-body progress {
     width: 100%;
 }
-.esj-recovery-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px;
-    padding: 0 16px 12px;
-}
-.esj-recovery-actions button {
-    border: 1px solid #8888;
-    border-radius: 5px;
-    padding: 6px 9px;
-    cursor: pointer;
-    font: inherit;
-}
-.esj-recovery-actions .esj-primary {
-    background: #1679aa;
-    color: white;
+
+@media (pointer: coarse) {
+    .esj-window select,
+    .esj-window input:where([type="number"], [type="text"], [type="password"], [type="search"]),
+    .esj-window button,
+    .esj-window button.esj-compact,
+    .esj-window .esj-compact button,
+    .esj-window .esj-common-header button {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .esj-window :is(input, select) {
+        font-size: 16px;
+    }
 }

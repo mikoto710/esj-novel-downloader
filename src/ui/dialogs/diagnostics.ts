@@ -14,10 +14,9 @@ import {
     type DiagnosticSessionView,
     type DiagnosticSessionViewStore
 } from "../../diagnostics/manager";
-import { el, enableDrag, registerElementCleanup, removeElement } from "../dom";
-import { createCommonHeader, showDecisionDialog } from "./common";
+import { el, registerElementCleanup, removeElement } from "../dom";
+import { mountPageWindow, createCommonHeader, showDecisionDialog } from "./common";
 import { subscribeInterfaceLocaleChange, t } from "../locale";
-import { acquirePageActionGroupLockForPopup } from "../page-action-lock";
 import { createDiagnosticSessionDetail, createDiagnosticSessionRow } from "./diagnostic-session-view";
 
 const DIAGNOSTIC_AUTO_REFRESH_INTERVAL_MS = 3000;
@@ -61,7 +60,6 @@ function showClearConfirm(owner: HTMLElement): Promise<boolean> {
             {
                 id: "esj-diagnostic-clear-confirm",
                 role: "alertdialog",
-                "aria-modal": "true",
                 style: "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:380px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 0 18px rgba(0,0,0,.28);z-index:1000004;display:flex;flex-direction:column;"
             },
             [header, message, actions]
@@ -429,10 +427,8 @@ export function createDiagnosticPopup(): void {
         [header, retentionNotice, storageNotice, sessionContent, actions]
     );
 
-    document.body.appendChild(popup);
+    mountPageWindow(popup, close);
     registerElementCleanup(popup, dispose);
-    acquirePageActionGroupLockForPopup(popup);
-    enableDrag(popup, ".esj-common-header");
 
     // 先建立空详情，再异步载入会话
     renderDetail(null);

@@ -75,17 +75,16 @@ export function removeElement(element: Element | null | undefined): void {
 /**
  * 启用弹窗拖拽功能
  */
-export function enableDrag(popup: HTMLElement, headerSelector: string): void {
-    const header = popup.querySelector(headerSelector) as HTMLElement | null;
-    if (!header) {
-        return;
-    }
-
+export function enableDrag(popup: HTMLElement, header: HTMLElement): void {
+    header.classList.add("esj-draggable");
     let dragging = false;
     let offsetX = 0;
     let offsetY = 0;
 
     header.addEventListener("mousedown", (e: MouseEvent) => {
+        if (e.button !== 0 || (e.target instanceof Element && e.target.closest("button"))) {
+            return;
+        }
         dragging = true;
         const rect = popup.getBoundingClientRect();
         offsetX = e.clientX - rect.left;

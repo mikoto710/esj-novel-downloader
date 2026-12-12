@@ -1,46 +1,7 @@
-.esj-settings-window {
-    --settings-bg: #fff;
-    --settings-text: #243746;
-    --settings-soft-text: #516573;
-    --settings-border: #d6dfe4;
-    --settings-blue: #12638b;
-    --settings-button: #eaf4f9;
-    box-sizing: border-box;
-    position: fixed;
-    width: min(400px, calc(100vw - 20px));
-    max-height: calc(100dvh - 20px);
-    padding: 0;
-    background: var(--settings-bg);
-    color: var(--settings-text);
-    border: 1px solid var(--settings-border);
-    border-radius: 8px;
-    box-shadow: 0 4px 20px rgb(0 0 0 / 15%);
-    font-size: 14px;
-    line-height: 1.4;
-}
-
-#esj-settings {
-    display: flex;
-    flex-direction: column;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 999999;
-}
-
-.esj-settings-window .esj-common-header {
-    flex: none;
-    gap: 8px;
-}
-
-.esj-settings-body,
-.esj-font-body {
+.esj-settings-body {
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
-}
-
-.esj-settings-body {
     padding: 8px clamp(12px, 3vw, 18px) 12px;
 }
 
@@ -57,15 +18,6 @@
     margin: 0;
 }
 
-.esj-settings-row select,
-.esj-settings-row input[type="number"] {
-    padding: 4px 6px;
-    border: 1px solid var(--settings-border);
-    border-radius: 4px;
-    background: var(--settings-bg);
-    color: var(--settings-text);
-}
-
 .esj-settings-row input[type="number"] {
     width: 60px;
     text-align: center;
@@ -79,44 +31,26 @@
     flex-shrink: 0;
 }
 
-.esj-settings-window :focus-visible,
-.esj-settings-window .esj-switch:has(:focus-visible) {
-    outline: 2px solid var(--settings-blue);
-    outline-offset: 2px;
-}
-
 .esj-settings-action {
     gap: 14px;
     min-height: 51px;
-    border-top: 1px solid var(--settings-border);
+    border-top: 1px solid var(--esj-border);
 }
 
 .esj-settings-description {
     margin: 2px 0 0;
-    color: var(--settings-soft-text);
+    color: var(--esj-muted);
     font-size: 12px;
 }
 
-.esj-settings-action-button,
-.esj-font-button {
-    min-height: 32px;
-    padding: 5px 8px;
-    border: 1px solid var(--settings-border);
-    border-radius: 4px;
-    color: var(--settings-blue);
-    background: var(--settings-button);
-    font-size: 13px;
-    cursor: pointer;
-}
-
-.esj-settings-action-button {
+.esj-settings-action button {
     flex: 0 0 92px;
 }
 
 .esj-settings-links {
     margin-top: 3px;
     padding-top: 10px;
-    border-top: 1px solid var(--settings-border);
+    border-top: 1px solid var(--esj-border);
     text-align: center;
 }
 
@@ -134,7 +68,7 @@
     flex: 1;
     display: block;
     padding: 7px 6px;
-    border-radius: 6px;
+    border-radius: 4px;
     text-decoration: none;
     font-size: 12px;
     font-weight: bold;
@@ -152,25 +86,16 @@
 
 .esj-settings-links .esj-settings-feedback {
     margin-top: 8px;
-    color: var(--settings-text);
-    background: var(--settings-button);
-    border: 1px solid var(--settings-border);
+    color: var(--esj-text);
+    background: var(--esj-tint);
+    border: 1px solid var(--esj-border);
 }
 
 .esj-settings-version {
     margin-top: 8px;
 }
 
-#esj-font-settings {
-    inset: 0;
-    width: min(448px, calc(100vw - 20px));
-    max-width: none;
-    margin: auto;
-}
-
 #esj-font-settings[open] {
-    display: flex;
-    flex-direction: column;
     visibility: visible;
 }
 
@@ -178,29 +103,11 @@
     visibility: hidden;
 }
 
-#esj-font-settings:modal {
-    overscroll-behavior: contain;
-}
-
-#esj-font-settings::backdrop {
-    overflow: hidden;
-    overscroll-behavior: contain;
-    background: rgb(0 0 0 / 30%);
-}
-
-#esj-font-settings .esj-common-header {
-    cursor: default;
-}
-
 #esj-font-settings h1 {
     margin: 0;
     color: inherit;
     font-size: inherit;
     font-weight: bold;
-}
-
-.esj-font-body {
-    padding: 14px clamp(12px, 4vw, 22px);
 }
 
 .esj-font-modes {
@@ -230,19 +137,19 @@
 .esj-font-library {
     margin-top: 12px;
     padding-top: 10px;
-    border-top: 1px solid var(--settings-border);
+    border-top: 1px solid var(--esj-border);
 }
 
 .esj-font-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
+    gap: 8px;
     margin-top: 7px;
 }
 
 .esj-font-notice {
     margin: 0;
-    color: var(--settings-soft-text);
+    color: var(--esj-muted);
     font-size: 13px;
 }
 
@@ -250,35 +157,58 @@
     margin-top: 6px;
 }
 
-.esj-font-footer {
-    display: flex;
-    flex: none;
-    justify-content: flex-end;
-    margin: 0;
-    padding: 8px 14px;
-    border-top: 1px solid var(--settings-border);
+/* 开关样式 */
+.esj-switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+    vertical-align: middle;
 }
 
-@media (prefers-color-scheme: dark) {
-    .esj-settings-window {
-        color-scheme: dark;
-        --settings-bg: #191c1e;
-        --settings-text: #e8e7e3;
-        --settings-soft-text: #b2b6b8;
-        --settings-border: #485158;
-        --settings-blue: #90d7fa;
-        --settings-button: #293137;
-    }
+.esj-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
 
-    .esj-settings-window .esj-common-header {
-        background: #216f97 !important;
-    }
+.esj-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--esj-border);
+    transition: 0.4s;
+    border-radius: 24px;
+}
 
-    .esj-settings-window .esj-slider {
-        background: #586066;
-    }
+.esj-slider:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: 0.4s;
+    border-radius: 50%;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
 
-    .esj-settings-window input:checked + .esj-slider {
-        background: #2586b3;
-    }
+input:checked + .esj-slider {
+    background-color: var(--esj-blue);
+}
+
+.esj-switch:has(:disabled) {
+    opacity: 0.6;
+}
+
+.esj-switch:has(:disabled) .esj-slider {
+    cursor: not-allowed;
+}
+
+input:checked + .esj-slider:before {
+    transform: translateX(20px);
 }

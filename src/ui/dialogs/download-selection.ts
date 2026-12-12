@@ -3,11 +3,10 @@ import type { ChapterSelection, ChapterSelectionSummary } from "../../download/p
 import type { LocaleKey } from "../../locale/catalog";
 import type { DownloadTask } from "../../download/contracts";
 import { createChapterSelection, createFullSelection, selectDownloadTasks } from "../../download/plan";
-import { enableDrag, el, registerElementCleanup, removeElement } from "../dom";
+import { el, registerElementCleanup, removeElement } from "../dom";
 import { subscribeInterfaceLocaleChange, t } from "../locale";
-import { acquirePageActionGroupLockForPopup } from "../page-action-lock";
 import { formatSelectionSummary } from "../messages/selection";
-import { createCommonHeader } from "./common";
+import { mountPageWindow, createCommonHeader } from "./common";
 import { createChapterDirectoryView, type ChapterDirectoryView } from "./chapter-directory";
 import { createChapterSearchView } from "./chapter-search";
 import DOWNLOAD_SELECTION_STYLES from "./download-selection.css?inline";
@@ -415,7 +414,7 @@ export function createDownloadSelectionPopup(options: DownloadSelectionPopupOpti
     ]);
 
     // 搜索不放入滚动正文，避免下拉被裁切；只有目录本身负责章节滚动
-    const popup = el("div", { id: "esj-range-selection", role: "dialog", "aria-modal": "true" }, [
+    const popup = el("div", { id: "esj-range-selection" }, [
         el("style", {}, [DOWNLOAD_SELECTION_STYLES]),
         header,
         el("div", { className: "esj-selection-body" }, [bookInfo, mode, validation, cacheWarning]),
@@ -426,10 +425,8 @@ export function createDownloadSelectionPopup(options: DownloadSelectionPopupOpti
 
     // 挂载窗口后绑定页面锁、拖拽与语言订阅，再展示首次预览
     finishActiveSelection = finish;
-    document.body.appendChild(popup);
+    mountPageWindow(popup, () => finish({ action: "cancel" }));
     registerElementCleanup(popup, () => finish({ action: "cancel" }));
-    acquirePageActionGroupLockForPopup(popup);
-    enableDrag(popup, ".esj-common-header");
     unsubscribeLocale = subscribeInterfaceLocaleChange(() => {
         refresh();
         directoryView?.refreshLabels();

@@ -3,8 +3,8 @@ import type {
     ProtectedChapterPrompt,
     ProtectedChapterPromptMessageCode
 } from "../../download/contracts";
-import { enableDrag, el, registerElementCleanup, removeElement } from "../dom";
-import { createCommonHeader } from "./common";
+import { el, registerElementCleanup, removeElement } from "../dom";
+import { mountPopup, createCommonHeader } from "./common";
 import { subscribeInterfaceLocaleChange, t } from "../locale";
 
 /**
@@ -177,7 +177,6 @@ export function promptProtectedChapterPassword(
         {
             id: "esj-protected-chapter",
             role: "dialog",
-            "aria-modal": "true",
             style: "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:480px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 0 18px rgba(0,0,0,.28);z-index:1000002;"
         },
         [header, body, footer]
@@ -189,7 +188,7 @@ export function promptProtectedChapterPassword(
         popup.style.cssText = previous.style.cssText;
         removeElement(previous);
     }
-    document.body.appendChild(popup);
+    mountPopup(popup, () => finishOrNotify({ action: "cancel" }));
     popup.dataset.esjProtectedMessageState = "prompt";
 
     function refreshPromptText(): void {
@@ -235,7 +234,6 @@ export function promptProtectedChapterPassword(
         resolveDecision({ action: "cancel" });
     });
     signal?.addEventListener("abort", onAbort, { once: true });
-    enableDrag(popup, ".esj-common-header");
     passwordInput.focus();
     return decision;
 }

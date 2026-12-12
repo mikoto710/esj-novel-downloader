@@ -6,12 +6,11 @@ import {
 } from "../../app/cache-management";
 import type { CacheClearScope, CacheListItem } from "../../app/cache-management";
 import { subscribeCacheSync } from "../../storage/cache/sync";
-import { el, enableDrag, registerElementCleanup, removeElement } from "../dom";
+import { el, registerElementCleanup, removeElement } from "../dom";
 import { log } from "../../ui/log-view";
 import { showMessagePopup } from "./message";
 import { subscribeInterfaceLocaleChange, t } from "../locale";
-import { acquirePageActionGroupLockForPopup } from "../page-action-lock";
-import { createCommonHeader, showDecisionDialog } from "./common";
+import { mountPageWindow, createCommonHeader, showDecisionDialog } from "./common";
 
 let disposeActiveCacheManagerSynchronizer: (() => void) | null = null;
 
@@ -183,8 +182,6 @@ export function createCacheManagerPopup(): void {
     });
 
     const header = createCommonHeader(t("cache.title"), closeAction);
-    header.style.flexShrink = "0";
-    header.querySelector("span")!.style.overflowWrap = "anywhere";
     const popup = el(
         "div",
         {
@@ -285,10 +282,8 @@ export function createCacheManagerPopup(): void {
     });
     disposeActiveCacheManagerSynchronizer = disposeSynchronizer;
 
-    document.body.appendChild(popup);
+    mountPageWindow(popup, closeAction);
     registerElementCleanup(popup, disposeSynchronizer);
-    acquirePageActionGroupLockForPopup(popup);
-    enableDrag(popup, ".esj-common-header");
     stopLocaleRefresh = subscribeInterfaceLocaleChange(() => {
         if (!popup.isConnected) {
             disposeSynchronizer();

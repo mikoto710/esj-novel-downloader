@@ -1,47 +1,66 @@
 import { el, enableDrag, registerElementCleanup, removeElement } from "../dom";
 import { bindInterfaceAttribute } from "../locale";
+import { acquirePageActionGroupLockForPopup } from "../page-action-lock";
 
 /**
  * 创建弹窗公共标题栏
  */
 export function createCommonHeader(title: string, onClose: () => void, onMinimize?: () => void): HTMLElement {
-    const buttons: HTMLElement[] = [];
-
-    if (onMinimize) {
-        const minimizeButton = el(
-            "button",
-            {
-                style: "border:none;background:#81d4fa;color:#000;padding:4px 10px;border-radius:6px;cursor:pointer;font-weight:bold;margin-right:5px;",
-                onclick: onMinimize
-            },
-            ["＿"]
-        );
-        bindInterfaceAttribute(minimizeButton, "title", "common.minimize");
-        bindInterfaceAttribute(minimizeButton, "aria-label", "common.minimize");
-        buttons.push(minimizeButton);
+    function headerButton(key: "common.minimize" | "common.close", icon: string, onclick: () => void) {
+        const button = el("button", { type: "button", onclick }, [icon]);
+        bindInterfaceAttribute(button, "title", key);
+        bindInterfaceAttribute(button, "aria-label", key);
+        return button;
     }
 
-    const closeButton = el(
-        "button",
-        {
-            style: "border:none;background:#ef5350;color:#fff;padding:4px 10px;border-radius:6px;cursor:pointer;font-weight:bold;",
-            onclick: onClose
-        },
-        ["✕"]
-    );
-    bindInterfaceAttribute(closeButton, "title", "common.close");
-    bindInterfaceAttribute(closeButton, "aria-label", "common.close");
-    buttons.push(closeButton);
+    const actions = el("div");
+    if (onMinimize) {
+        actions.append(headerButton("common.minimize", "＿", onMinimize));
+    }
+    actions.append(headerButton("common.close", "✕", onClose));
+    return el("div", { className: "esj-common-header" }, [el("span", {}, [title]), actions]);
+}
 
-    // 标题和操作区左右排列，整个标题栏作为弹窗拖拽手柄
-    return el(
-        "div",
-        {
-            className: "esj-common-header",
-            style: "padding:10px;background:#2b9bd7;color:#fff;display:flex;justify-content:space-between;align-items:center;cursor:move;border-radius:8px 8px 0 0;"
-        },
-        [el("span", { style: "font-weight:bold;" }, [title]), el("div", { style: "display:flex;" }, buttons)]
-    );
+/**
+ * 挂载顶层弹窗，原生对话框自行处理 Esc 和焦点
+ */
+export function mountPopup(popup: HTMLElement, onEscape: () => void): void {
+    const header = popup.querySelector<HTMLElement>(".esj-common-header")!;
+    const title = header.querySelector("span")!;
+    title.id ||= popup.id + "-title";
+    popup.setAttribute("aria-labelledby", title.id);
+    popup.classList.add("esj-window");
+    document.body.appendChild(popup);
+    enableDrag(popup, header);
+    if (popup instanceof HTMLDialogElement) {
+        popup.showModal();
+        return;
+    }
+
+    if (!popup.hasAttribute("role")) {
+        popup.setAttribute("role", "dialog");
+    }
+    popup.addEventListener("keydown", (event) => {
+        if (
+            event.key === "Escape" &&
+            !event.isComposing &&
+            event.keyCode !== 229 &&
+            !event.defaultPrevented &&
+            !popup.querySelector("dialog[open]")
+        ) {
+            event.preventDefault();
+            onEscape();
+        }
+    });
+}
+
+/**
+ * 页面窗口共享入口锁，嵌套的提示与确认由所属窗口管理
+ */
+export function mountPageWindow(popup: HTMLElement, onEscape: () => void): void {
+    mountPopup(popup, onEscape);
+    acquirePageActionGroupLockForPopup(popup);
+    popup.querySelector<HTMLButtonElement>(".esj-common-header button")?.focus({ preventScroll: true });
 }
 
 /**
@@ -84,15 +103,12 @@ export function showDecisionDialog<T>(
         });
         signal?.addEventListener("abort", close, { once: true });
 
-        document.body.appendChild(popup);
         if (popup instanceof HTMLDialogElement) {
             popup.addEventListener("close", close, { once: true });
-            popup.showModal();
         }
-        enableDrag(popup, ".esj-common-header");
-        if (focus) {
-            popup.querySelector<HTMLElement>(focus)?.focus();
-        }
+        popup.classList.add("esj-decision");
+        mountPopup(popup, close);
+        popup.querySelector<HTMLElement>(focus ?? ".esj-footer button")?.focus();
     });
 }
 
@@ -107,14 +123,15 @@ export function createConfirmationPopup(
         body: (string | Node)[];
         nativeModal?: boolean;
         cancel: { text: string; id?: string };
-        confirm: { text: string; id: string };
+        confirm: { text: string; id?: string };
+        danger?: boolean;
     }
 ): HTMLElement {
     const cancel = el(
         "button",
         {
+            type: "button",
             ...(options.cancel.id ? { id: options.cancel.id } : {}),
-            style: "padding:8px 12px;background:#eee;border:1px solid #ccc;border-radius:6px;cursor:pointer;",
             onclick: () => finish(false)
         },
         [options.cancel.text]
@@ -122,8 +139,9 @@ export function createConfirmationPopup(
     const confirm = el(
         "button",
         {
-            id: options.confirm.id,
-            style: "padding:8px 12px;background:#2b9bd7;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;",
+            type: "button",
+            ...(options.confirm.id ? { id: options.confirm.id } : {}),
+            className: options.danger ? "esj-danger" : "esj-primary",
             onclick: () => finish(true)
         },
         [options.confirm.text]
@@ -133,17 +151,13 @@ export function createConfirmationPopup(
         options.nativeModal ? "dialog" : "div",
         {
             id: options.id,
-            ...(options.nativeModal
-                ? { className: "esj-recovery-dialog", "aria-label": options.title }
-                : { role: "dialog", "aria-modal": "true" }),
-            style: options.nativeModal
-                ? ""
-                : "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:440px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 0 18px rgba(0,0,0,.28);z-index:1000001;display:flex;flex-direction:column;"
+            className: "esj-confirm",
+            role: options.danger ? "alertdialog" : "dialog"
         },
         [
             createCommonHeader(options.title, () => finish(false)),
-            el("div", { style: "padding:16px;font-size:14px;line-height:1.7;color:#333;" }, options.body),
-            el("div", { style: "padding:12px;display:flex;justify-content:flex-end;gap:8px;" }, [cancel, confirm])
+            el("div", { className: "esj-body" }, options.body),
+            el("div", { className: "esj-footer" }, [cancel, confirm])
         ]
     );
 }

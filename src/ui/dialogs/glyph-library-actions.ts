@@ -21,13 +21,13 @@ export function createGlyphFileInput(onFile: (file: File) => void): HTMLInputEle
 /**
  * 将复制结果写入原提示，失败时显示可手动复制的地址
  */
-export function createGlyphDownloadCopy(status: HTMLElement, className = "") {
+export function createGlyphDownloadCopy(status: HTMLElement) {
     const address = el("input", {
         type: "text",
         value: GLYPH_RELEASE.url,
         readonly: "",
         hidden: "",
-        style: { width: "100%", boxSizing: "border-box" },
+        className: "esj-full-width",
         onfocus: () => address.select()
     });
     bindInterfaceAttribute(address, "aria-label", "glyphLibrary.downloadUrl");
@@ -45,7 +45,6 @@ export function createGlyphDownloadCopy(status: HTMLElement, className = "") {
     };
     const button = el("button", {
         type: "button",
-        className,
         onclick: () =>
             void copyText(GLYPH_RELEASE.url).then(
                 () => report(true),

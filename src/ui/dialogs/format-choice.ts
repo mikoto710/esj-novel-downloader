@@ -7,11 +7,10 @@ import {
     type ExportFailureStage
 } from "../../app/export";
 import { state } from "../../app/page-session";
-import { fullCleanup, enableDrag, el, registerElementCleanup, removeElement } from "../dom";
+import { fullCleanup, el, registerElementCleanup, removeElement } from "../dom";
 import { log } from "../../ui/log-view";
-import { acquirePageActionGroupLockForPopup } from "../page-action-lock";
 import { subscribeInterfaceLocaleChange, t } from "../locale";
-import { createCommonHeader } from "./common";
+import { mountPageWindow, createCommonHeader } from "./common";
 import { showMessagePopup } from "./message";
 import { formatMappingFontBytes } from "../messages/mapping-font";
 import FORMAT_CHOICE_STYLES from "./format-choice.css?inline";
@@ -119,9 +118,7 @@ export function showFormatChoice(data: CachedData): void {
 
     const popup = el("div", { id: "esj-format" }, [el("style", {}, [FORMAT_CHOICE_STYLES]), header, infoBody, footer]);
 
-    document.body.appendChild(popup);
-    acquirePageActionGroupLockForPopup(popup);
-    enableDrag(popup, ".esj-common-header");
+    mountPageWindow(popup, closeAction);
 
     // 原地更新按钮文案，保留进行中的生成状态和事件绑定
     const refreshFormatChoiceText = () => {

@@ -1,10 +1,9 @@
 import { abortActiveDownload, state } from "../../app/page-session";
 import type { BookDownloadLock } from "../../storage/book-lock";
-import { fullCleanup, enableDrag, el, removeElement } from "../dom";
+import { fullCleanup, el, removeElement } from "../dom";
 import { log } from "../../ui/log-view";
 import { createMinimizedTray } from "../tray";
-import { acquirePageActionGroupLockForPopup } from "../page-action-lock";
-import { createCommonHeader } from "./common";
+import { mountPageWindow, createCommonHeader } from "./common";
 import { bindInterfaceText, t } from "../locale";
 
 /**
@@ -41,9 +40,7 @@ export function showBookDownloadInProgressPopup(lock: BookDownloadLock): void {
         ]
     );
 
-    document.body.appendChild(popup);
-    acquirePageActionGroupLockForPopup(popup);
-    enableDrag(popup, ".esj-common-header");
+    mountPageWindow(popup, closeAction);
 }
 
 /**
@@ -94,10 +91,7 @@ export function createDownloadPopup(
     const headerLabel = header.querySelector("span");
     if (headerLabel instanceof HTMLElement) {
         bindInterfaceText(headerLabel, titleKey);
-        headerLabel.style.overflowWrap = "anywhere";
     }
-
-    header.style.flexShrink = "0";
 
     // 标题使用固定 ID，供下载阶段和托盘同步更新
     const span = header.querySelector("span");
@@ -148,8 +142,6 @@ export function createDownloadPopup(
     );
 
     // 挂载后锁住页面入口，拖拽与最小化共用同一窗口
-    document.body.appendChild(popup);
-    acquirePageActionGroupLockForPopup(popup);
-    enableDrag(popup, ".esj-common-header");
+    mountPageWindow(popup, onMinimize);
     return popup;
 }

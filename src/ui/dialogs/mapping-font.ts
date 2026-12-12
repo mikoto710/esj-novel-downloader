@@ -20,7 +20,7 @@ export function updateMappingFontWarning(summary: MappingFontSummary): void {
     if (!warning) {
         warning = el("div", {
             id: "esj-mapping-warning",
-            style: "margin:0 12px 8px;padding:10px 12px;border:1px solid #e6a23c;background:#fff7e6;color:#8a5a00;border-radius:6px;font-size:13px;line-height:1.6;"
+            className: "esj-notice esj-warning"
         });
         popup.querySelector("#esj-log")?.before(warning);
     }
@@ -45,7 +45,7 @@ export function confirmMappingFontDownload(detection: MappingFontDetection, sign
                     "div",
                     {
                         id: "esj-mapping-inflight-warning",
-                        style: "margin-top:10px;padding:8px 10px;border:1px solid #f0c36d;background:#fff8e5;color:#7a5200;border-radius:5px;font-size:13px;"
+                        className: "esj-notice esj-warning"
                     },
                     [
                         el("div", {}, [
@@ -108,7 +108,7 @@ export function confirmMappingFontExport(
 export function confirmSingleMappedHtml(fontBytes: number): Promise<MappingExportMode | null> {
     const id = "esj-single-html-mode";
     const note = el("p", { id: "esj-single-html-note", style: "margin:8px 0 0;" });
-    const mode = el("select", { id, "aria-describedby": note.id, style: "max-width:100%;" }, [
+    const mode = el("select", { id, "aria-describedby": note.id }, [
         el("option", { value: "embed" }, [t("mapping.mode.embed")]),
         el("option", { value: "restore" }, [t("mapping.mode.restore")])
     ]);

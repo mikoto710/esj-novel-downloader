@@ -15,11 +15,10 @@ import {
 } from "../../storage/settings";
 import { isInterfaceLocalePreference, type InterfaceLocalePreference, type LocaleKey } from "../../locale/catalog";
 import { listActiveBookDownloadLocks } from "../../storage/book-lock";
-import { fullCleanup, enableDrag, el, removeElement } from "../dom";
+import { fullCleanup, el, removeElement } from "../dom";
 import { log } from "../../ui/log-view";
 import { bindInterfaceAttribute, bindInterfaceText, publishInterfaceLocaleChange, t } from "../locale";
-import { acquirePageActionGroupLockForPopup } from "../page-action-lock";
-import { createCommonHeader, createConfirmationPopup, showDecisionDialog } from "./common";
+import { createCommonHeader, createConfirmationPopup, mountPageWindow, showDecisionDialog } from "./common";
 import { createCacheManagerPopup } from "./cache-manager";
 import { createDownloadHistoryPopup } from "./download-history";
 import { createDiagnosticPopup } from "./diagnostics";
@@ -342,7 +341,6 @@ export function createSettingsPanel(): void {
 
     const header = createCommonHeader(`⚙️ ${t("settings.title")}`, closeAction);
     const heading = header.querySelector("span")!;
-    heading.id = "esj-settings-title";
     heading.replaceChildren("⚙️ ", bindInterfaceText(el("span"), "settings.title"));
     const installedVersion =
         typeof GM_info !== "undefined" && GM_info.script?.version?.trim()
@@ -418,28 +416,8 @@ export function createSettingsPanel(): void {
         createRelatedLinks(installedVersion)
     ]);
 
-    const popup = el(
-        "div",
-        {
-            id: "esj-settings",
-            className: "esj-settings-window",
-            role: "dialog",
-            "aria-labelledby": heading.id
-        },
-        [header, body]
-    );
-
-    document.body.appendChild(popup);
-    acquirePageActionGroupLockForPopup(popup);
-    enableDrag(popup, ".esj-common-header");
-    popup.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && !popup.querySelector("dialog[open]")) {
-            closeAction();
-        }
-    });
-    if (opener) {
-        header.querySelector("button")?.focus();
-    }
+    const popup = el("div", { id: "esj-settings" }, [header, body]);
+    mountPageWindow(popup, closeAction);
 }
 
 function settingsDescription(key: LocaleKey): HTMLElement {
@@ -453,7 +431,7 @@ function createManagementRow(
     attributes: Record<string, unknown>
 ): HTMLElement {
     const button = bindInterfaceText(el("button", { type: "button", ...attributes }), buttonLabel);
-    button.classList.add("esj-settings-action-button");
+    button.classList.add("esj-compact");
     return el("div", { className: "esj-settings-row esj-settings-action" }, [
         el("div", {}, [bindInterfaceText(el("div"), title), description]),
         button

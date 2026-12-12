@@ -13,10 +13,10 @@ interface Choice<T> {
 }
 
 function dialog(title: string, body: (Node | string)[], buttons: HTMLElement[], dismiss: () => void) {
-    return el("dialog", { id: "esj-recovery-prompt", className: "esj-recovery-dialog", "aria-label": title }, [
+    return el("dialog", { id: "esj-recovery-prompt", className: "esj-recovery-dialog" }, [
         createCommonHeader(title, dismiss),
-        el("div", { className: "esj-recovery-body" }, body),
-        el("div", { className: "esj-recovery-actions" }, buttons)
+        el("div", { className: "esj-body esj-recovery-body" }, body),
+        el("div", { className: "esj-footer" }, buttons)
     ]);
 }
 
@@ -113,7 +113,9 @@ export function showRecoveryProgress(operation: number | "download" | "import", 
         controller.signal.aborted || !popup?.open || !popup.isConnected || owner?.isConnected === false;
     void showDecisionDialog({ dismissed: null, owner, focus: "[data-return]" }, (finish) => {
         const cancel = () => finish(null);
-        const button = el("button", { type: "button", "data-return": "", onclick: cancel }, [t("common.cancel")]);
+        const button = el("button", { type: "button", className: "esj-caution", "data-return": "", onclick: cancel }, [
+            t("common.cancel")
+        ]);
         popup = dialog(t(title), [label, progress], [button], cancel);
         popup.addEventListener("cancel", cancel, { once: true });
         const releaseAbort = registerElementCleanup(popup, () => controller.abort());

@@ -1,5 +1,5 @@
-import { el, enableDrag } from "../dom";
-import { createCommonHeader } from "./common";
+import { el, removeElement } from "../dom";
+import { mountPopup, createCommonHeader } from "./common";
 import { listBrowserDiagnosticSessions } from "../../diagnostics/runtime";
 import { createDiagnosticPopup } from "./diagnostics";
 import { t } from "../locale";
@@ -22,31 +22,19 @@ const tonePresentation: Record<
     {
         icon: string;
         title: "common.infoTitle" | "common.warningTitle" | "common.errorTitle";
-        color: string;
-        border: string;
-        background: string;
     }
 > = {
     info: {
         icon: "ℹ️",
-        title: "common.infoTitle",
-        color: "#24566f",
-        border: "#8dc9e8",
-        background: "#eef7fc"
+        title: "common.infoTitle"
     },
     warning: {
         icon: "⚠️",
-        title: "common.warningTitle",
-        color: "#8a5a00",
-        border: "#e6a23c",
-        background: "#fff7e6"
+        title: "common.warningTitle"
     },
     error: {
         icon: "❌",
-        title: "common.errorTitle",
-        color: "#a12622",
-        border: "#d9534f",
-        background: "#fff0f0"
+        title: "common.errorTitle"
     }
 };
 
@@ -54,7 +42,7 @@ const tonePresentation: Record<
  * 显示单实例通用消息弹窗，重复调用时以最新消息替换旧弹窗
  */
 export function showMessagePopup(options: MessagePopupOptions): HTMLElement {
-    document.querySelector("#esj-message-popup")?.remove();
+    removeElement(document.querySelector("#esj-message-popup"));
 
     const presentation = tonePresentation[options.tone];
     const details = options.details
@@ -62,7 +50,7 @@ export function showMessagePopup(options: MessagePopupOptions): HTMLElement {
             ? options.details
             : options.details.join("\n")
         : "";
-    const close = () => popup.remove();
+    const close = () => removeElement(popup);
     const titleId = "esj-message-title";
     const header = createCommonHeader(`${presentation.icon} ${options.title || t(presentation.title)}`, close);
     header.querySelector("span")?.setAttribute("id", titleId);
@@ -73,7 +61,7 @@ export function showMessagePopup(options: MessagePopupOptions): HTMLElement {
             "div",
             {
                 id: "esj-message-summary",
-                style: `padding:10px 12px;border:1px solid ${presentation.border};background:${presentation.background};color:${presentation.color};border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;`
+                className: `esj-notice esj-${options.tone}`
             },
             [options.message]
         )
@@ -84,7 +72,7 @@ export function showMessagePopup(options: MessagePopupOptions): HTMLElement {
                 "pre",
                 {
                     id: "esj-message-details",
-                    style: "margin:12px 0 0;padding:10px 12px;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f7f7;color:#444;border:1px solid #ddd;border-radius:6px;font:13px/1.6 monospace;"
+                    className: "esj-log-box"
                 },
                 [details]
             )
@@ -96,12 +84,12 @@ export function showMessagePopup(options: MessagePopupOptions): HTMLElement {
         "button",
         {
             id: "esj-message-close",
-            style: "padding:8px 12px;background:#eee;border:1px solid #ccc;border-radius:6px;cursor:pointer;",
+            type: "button",
             onclick: close
         },
         [options.closeText || t("common.close")]
     );
-    const footer = el("div", { style: "padding:12px;display:flex;justify-content:flex-end;gap:8px;" }, [closeButton]);
+    const footer = el("div", { className: "esj-footer" }, [closeButton]);
 
     // 组合标题、滚动正文和操作区，挂载后将焦点交给关闭按钮
     const popup = el(
@@ -109,23 +97,12 @@ export function showMessagePopup(options: MessagePopupOptions): HTMLElement {
         {
             id: "esj-message-popup",
             role: options.tone === "info" ? "dialog" : "alertdialog",
-            "aria-modal": "true",
-            "aria-labelledby": titleId,
             "data-tone": options.tone,
-            style: `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:${details ? "440px" : "380px"};max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);background:#fff;border:1px solid #aaa;border-radius:8px;box-shadow:0 0 18px rgba(0,0,0,.28);z-index:1000002;display:flex;flex-direction:column;`
+            className: details ? "esj-message-details" : ""
         },
-        [
-            header,
-            el(
-                "div",
-                { style: "padding:16px;font-size:15px;line-height:1.7;min-height:0;overflow:auto;" },
-                bodyChildren
-            ),
-            footer
-        ]
+        [header, el("div", { className: "esj-body" }, bodyChildren), footer]
     );
-    document.body.appendChild(popup);
-    enableDrag(popup, ".esj-common-header");
+    mountPopup(popup, close);
     closeButton.focus();
 
     // 仅为仍在页面上的错误弹窗追加诊断入口
@@ -138,7 +115,7 @@ export function showMessagePopup(options: MessagePopupOptions): HTMLElement {
                             "button",
                             {
                                 id: "esj-message-diagnostic",
-                                style: "padding:8px 12px;background:#2b9bd7;color:#fff;border:1px solid #2b9bd7;border-radius:6px;cursor:pointer;",
+                                className: "esj-primary",
                                 onclick: () => {
                                     close();
                                     createDiagnosticPopup();

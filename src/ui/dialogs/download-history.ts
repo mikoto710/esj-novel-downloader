@@ -7,10 +7,9 @@ import {
 } from "../../storage/history";
 import type { DownloadFormat } from "../../export/filename";
 import type { DownloadHistoryItem } from "../../storage/history";
-import { el, enableDrag, registerElementCleanup, removeElement } from "../dom";
+import { el, registerElementCleanup, removeElement } from "../dom";
 import { subscribeInterfaceLocaleChange, t } from "../locale";
-import { acquirePageActionGroupLockForPopup } from "../page-action-lock";
-import { createCommonHeader, showDecisionDialog } from "./common";
+import { mountPageWindow, createCommonHeader, showDecisionDialog } from "./common";
 import { createDownloadHistoryTable } from "./download-history-table";
 import { showMessagePopup } from "./message";
 
@@ -230,10 +229,8 @@ export function createDownloadHistoryPopup(): void {
         },
         [header, filters, listBox, actions]
     );
-    document.body.appendChild(popup);
+    mountPageWindow(popup, close);
     registerElementCleanup(popup, dispose);
-    acquirePageActionGroupLockForPopup(popup);
-    enableDrag(popup, ".esj-common-header");
     disposeActiveHistoryPopup = dispose;
 
     // 语言切换重绘文字和记录行，保留当前列表滚动位置
