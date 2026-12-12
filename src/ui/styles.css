@@ -18,6 +18,25 @@
     --esj-warning-bg: #fff7e6;
 }
 
+[data-esj-dark] .esj-window,
+[data-esj-dark] #esj-min-tray,
+[data-esj-dark] #esj-single-mapping-warning {
+    color-scheme: dark;
+    --esj-bg: #191c1e;
+    --esj-surface: #22282c;
+    --esj-text: #e8e7e3;
+    --esj-muted: #b2b6b8;
+    --esj-border: #485158;
+    --esj-blue: #90d7fa;
+    --esj-tint: #293944;
+    --esj-header: #216f97;
+    --esj-success: #89d8a6;
+    --esj-danger: #ffaaa6;
+    --esj-danger-bg: #442629;
+    --esj-warning: #ffca83;
+    --esj-warning-bg: #352d1d;
+}
+
 .esj-window {
     position: fixed;
     inset: 50% auto auto 50%;
@@ -42,27 +61,6 @@
     text-align: left;
     overflow-wrap: anywhere;
     accent-color: var(--esj-blue);
-}
-
-@media (prefers-color-scheme: dark) {
-    .esj-window,
-    #esj-min-tray,
-    #esj-single-mapping-warning {
-        color-scheme: dark;
-        --esj-bg: #191c1e;
-        --esj-surface: #22282c;
-        --esj-text: #e8e7e3;
-        --esj-muted: #b2b6b8;
-        --esj-border: #485158;
-        --esj-blue: #90d7fa;
-        --esj-tint: #293944;
-        --esj-header: #216f97;
-        --esj-success: #89d8a6;
-        --esj-danger: #ffaaa6;
-        --esj-danger-bg: #442629;
-        --esj-warning: #ffca83;
-        --esj-warning-bg: #352d1d;
-    }
 }
 
 /* 页面入口保留站点按钮和图标，仅统一脚本入口的间距和状态 */
