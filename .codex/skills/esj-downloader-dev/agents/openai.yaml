@@ -1,4 +1,4 @@
 interface:
     display_name: "ESJ Project Workflow"
-    short_description: "Develop, review, validate, and assess ESJ releases."
-    default_prompt: "Use $esj-downloader-dev for this ESJ Novel Downloader task and apply the checks for its scope."
+    short_description: "Develop, review, test, document, and release the ESJ userscript"
+    default_prompt: "Use $esj-downloader-dev to apply the ESJ project conventions and verify the affected behavior."

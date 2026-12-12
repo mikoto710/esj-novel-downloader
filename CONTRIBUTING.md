@@ -6,7 +6,7 @@
 
 1. 从最新的 `dev` 创建功能分支。`dev` 用于日常开发与预发布，`main` 用于稳定版本；稳定版紧急修复合入后同步回 `dev`。
 2. 在对应职责模块修改，检查调用者与退出路径。类型跟随规则所在模块，避免混入无关重构、格式化或版本升级。
-3. 复用已有测试；只为尚未覆盖、能够可靠重现的业务边界增加用例。更新受影响的文档，用户可见变化同时核对两份 README；维护入口变化时更新相关 `.codex/skills`。
+3. 复用已有测试，只为尚未覆盖、能够可靠重现的业务边界增加用例。对照实现更新受影响的文档，用户可见变化同时核对两份 README。
 4. 执行适用检查，按职责拆分提交。PR 默认指向 `dev`，只有经维护者确认的发布或紧急修复 PR 可以指向 `main`。PR 写明问题、改动、验证方式和未验证范围；较大的行为或缓存格式调整先通过 Issue 讨论。
 
 本地迭代可用 `npm run watch`。`npm run format` 会修改文件，执行后检查差异。提交前的构建、压力测试和实页验收按[测试指南](docs/testing.md)执行。
@@ -25,7 +25,7 @@
 
 ## 测试数据与隐私
 
-测试使用合成数据与模拟 API，不访问实时站点、网络或生产 IndexedDB。不要提交完整小说正文、站点章节 HTML、认证信息、原站二进制或编码资源、原始缓存及未清理调用栈。分享诊断记录前确认书名、链接和失败章节信息可以公开。
+自动化测试使用合成数据与模拟 API，不访问实时站点、网络或生产 IndexedDB。不要提交完整小说正文、站点章节 HTML、认证信息、原站二进制或编码资源、原始缓存及未清理调用栈。分享诊断记录前确认书名、链接和失败章节信息可以公开。
 
 ## 提交信息与发布
 
@@ -41,4 +41,15 @@ docs: clarify contribution workflow
 - 普通改动不修改版本，不提交 `dist/`；版本、标签、推送与发布由维护者明确授权。
 - `alpha`、`beta`、`rc` 从 `dev` 发布，稳定版从 `main` 发布。标签必须与 `package.json` 版本一致，并位于对应分支。
 - 准备新版本时按[字库维护说明](resources/README.md#构建发行字库)更新发行信息。Release 先重建并校验字库 ZIP，再构建 userscript，将两者上传到同一标签。用 Chrome + Tampermonkey 检查脚本安装和字库下载。
-- 项目开发、审查、回归与发布检查统一使用 [`esj-downloader-dev`](.codex/skills/esj-downloader-dev/SKILL.md)。修改该 skill 后校验结构并同步 `agents/openai.yaml`；默认格式检查不含 `.codex/skills`，需显式检查改动的 Markdown / YAML。
+
+## 维护项目 Skill
+
+在 Codex 中使用 [`esj-downloader-dev`](.codex/skills/esj-downloader-dev/SKILL.md) 处理项目开发、审查、文档、验证和发布任务。模块职责和验证规则分别维护在[架构指南](docs/architecture.md)和[测试指南](docs/testing.md)。任务流程或查阅入口变化时再更新 Skill。
+
+保留 Skill 名称和自动发现设置。修改后校验 YAML 头和相对链接，确保 [`agents/openai.yaml`](.codex/skills/esj-downloader-dev/agents/openai.yaml) 中的描述和默认提示与正文一致。流程变化时用对应任务验证，纯措辞调整无需重走流程。
+
+`npm run format:check` 不包含 `.codex/skills`，需在仓库根目录单独检查。
+
+```sh
+npm exec -- prettier --check .codex/skills/esj-downloader-dev/SKILL.md .codex/skills/esj-downloader-dev/agents/openai.yaml
+```
