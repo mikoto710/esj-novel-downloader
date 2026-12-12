@@ -220,7 +220,7 @@ function createSingleExportButton(format: "txt" | "html"): HTMLElement {
         {
             id: isText ? "btn-download-single" : "btn-download-single-html",
             type: "button",
-            className: "btn btn-outline-secondary view-all esj-single-trigger",
+            className: "btn btn-primary view-all esj-single-trigger",
             onclick: async () => {
                 if (singleExportInProgress || handleProtectedSingleExport(button)) {
                     return;

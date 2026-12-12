@@ -51,7 +51,7 @@ export function createDownloadButton(
         "button",
         {
             id: id,
-            className: `btn btn-info esj-download-trigger ${customClass}`,
+            className: `btn btn-primary esj-download-trigger ${customClass}`,
             type: "button",
             onclick: async () => {
                 // 再次点击运行中的任务只恢复窗口，不启动第二次抓取
