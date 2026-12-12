@@ -44,12 +44,14 @@ docs: clarify contribution workflow
 
 ## 维护项目 Skill
 
-在 Codex 中使用 [`esj-downloader-dev`](.codex/skills/esj-downloader-dev/SKILL.md) 处理项目开发、审查、文档、验证和发布任务。模块职责和验证规则分别维护在[架构指南](docs/architecture.md)和[测试指南](docs/testing.md)。任务流程或查阅入口变化时再更新 Skill。
+项目级 Skill 统一放在 `.agents/skills/`。开发、审查、文档维护、验证和发布任务使用 [`esj-downloader-dev`](.agents/skills/esj-downloader-dev/SKILL.md)。若 Agent 未自动加载，可直接读取该文件。
 
-保留 Skill 名称和自动发现设置。修改后校验 YAML 头和相对链接，确保 [`agents/openai.yaml`](.codex/skills/esj-downloader-dev/agents/openai.yaml) 中的描述和默认提示与正文一致。流程变化时用对应任务验证，纯措辞调整无需重走流程。
+模块职责和验证规则分别维护在[架构指南](docs/architecture.md)和[测试指南](docs/testing.md)。任务流程或查阅入口变化时再更新 Skill。
 
-`npm run format:check` 不包含 `.codex/skills`，需在仓库根目录单独检查。
+保留 Skill 名称和自动发现设置。修改后校验 YAML 头和相对链接，确保 Codex 使用的 [`agents/openai.yaml`](.agents/skills/esj-downloader-dev/agents/openai.yaml) 中的描述和默认提示与正文一致。流程变化时用对应任务验证，纯措辞调整无需重走流程。
+
+`npm run format:check` 不包含 `.agents/skills`，需在仓库根目录单独检查。
 
 ```sh
-npm exec -- prettier --check .codex/skills/esj-downloader-dev/SKILL.md .codex/skills/esj-downloader-dev/agents/openai.yaml
+npm exec -- prettier --check .agents/skills/esj-downloader-dev/SKILL.md .agents/skills/esj-downloader-dev/agents/openai.yaml
 ```

@@ -5,6 +5,7 @@ Thumbs.db
 dist/
 .cache/
 .vscode/
-.agents/
+/.agents/*
+!/.agents/skills/
 docs/superpowers/
 .superpowers/
