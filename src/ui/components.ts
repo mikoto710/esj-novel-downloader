@@ -17,7 +17,7 @@ export function createSettingButton(customClass: string = ""): HTMLElement {
             className: `btn btn-primary esj-settings-trigger ${customClass}`,
             title: t("button.settings"),
             "aria-label": t("button.settings"),
-            style: "color: white; cursor: pointer; margin-left: 10px",
+            type: "button",
             onclick: (e: Event) => {
                 e.preventDefault();
                 if ((e.target as HTMLButtonElement).disabled) {
@@ -52,7 +52,7 @@ export function createDownloadButton(
         {
             id: id,
             className: `btn btn-info esj-download-trigger ${customClass}`,
-            style: "color: white; cursor: pointer; margin-left: 5px;",
+            type: "button",
             onclick: async () => {
                 // 再次点击运行中的任务只恢复窗口，不启动第二次抓取
                 const runningPopup = document.querySelector("#esj-popup") as HTMLElement;
@@ -74,6 +74,7 @@ export function createDownloadButton(
 
                 try {
                     // 文案准备也属于本次任务，异常时必须释放入口锁
+                    btn.setAttribute("aria-busy", "true");
                     btn.replaceChildren(
                         el("i", { className: "icon-refresh fa-spin" }),
                         " ",
@@ -85,6 +86,7 @@ export function createDownloadButton(
                 } finally {
                     // 导出弹窗如仍存在会持有自己的锁；本入口只释放当前点击任务
                     releasePageActions();
+                    btn.removeAttribute("aria-busy");
                     btn.replaceChildren(...originalNodes);
                     refreshBoundInterfaceText(btn);
                 }

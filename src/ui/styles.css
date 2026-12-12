@@ -1,6 +1,7 @@
-/* 仅在脚本窗口内设置主题和控件，页面入口沿用站点样式 */
+/* 脚本窗口、托盘和单章提示共享主题 */
 .esj-window,
-#esj-min-tray {
+#esj-min-tray,
+#esj-single-mapping-warning {
     color-scheme: light;
     --esj-bg: #fff;
     --esj-surface: #f4f7f9;
@@ -45,7 +46,8 @@
 
 @media (prefers-color-scheme: dark) {
     .esj-window,
-    #esj-min-tray {
+    #esj-min-tray,
+    #esj-single-mapping-warning {
         color-scheme: dark;
         --esj-bg: #191c1e;
         --esj-surface: #22282c;
@@ -61,6 +63,33 @@
         --esj-warning: #ffca83;
         --esj-warning-bg: #352d1d;
     }
+}
+
+/* 页面入口保留站点按钮和图标，仅统一脚本入口的间距和状态 */
+button:is(.esj-download-trigger, .esj-settings-trigger, .esj-single-trigger) {
+    margin-inline-start: 8px;
+    cursor: pointer;
+}
+
+button:is(.esj-download-trigger, .esj-settings-trigger):disabled,
+button.esj-single-trigger[aria-disabled="true"] {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+button:is(.esj-download-trigger, .esj-single-trigger)[aria-busy="true"] {
+    cursor: progress;
+}
+
+button:is(.esj-download-trigger, .esj-settings-trigger, .esj-single-trigger):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+}
+
+#esj-single-mapping-warning {
+    display: block;
+    margin-top: 8px;
+    overflow-wrap: anywhere;
 }
 
 .esj-window,
@@ -339,6 +368,8 @@ div.esj-window {
 }
 
 @media (pointer: coarse) {
+    button:is(.esj-download-trigger, .esj-settings-trigger, .esj-single-trigger),
+    #esj-min-tray,
     .esj-window select,
     .esj-window input:where([type="number"], [type="text"], [type="password"], [type="search"]),
     .esj-window button,

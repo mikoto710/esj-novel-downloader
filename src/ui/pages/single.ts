@@ -34,16 +34,12 @@ function disableSingleExport(button: HTMLElement, reason: string): void {
     button.setAttribute("aria-disabled", "true");
     button.removeAttribute("aria-describedby");
     button.setAttribute("title", reason);
-    button.style.opacity = "0.5";
-    button.style.cursor = "not-allowed";
 }
 
 function enableSingleExport(button: HTMLElement): void {
     delete button.dataset.esjProtected;
     button.setAttribute("aria-disabled", "false");
     button.removeAttribute("title");
-    button.style.opacity = "";
-    button.style.cursor = "pointer";
 }
 
 // 保留密码章节按钮入口，并引导用户先在原站解锁
@@ -52,23 +48,18 @@ function guideSingleProtectedExport(elements: SingleExportElements): void {
         button.dataset.esjProtected = "true";
         button.setAttribute("aria-disabled", "false");
         button.setAttribute("title", t("protected.single.buttonTitle"));
-        button.style.opacity = "";
-        button.style.cursor = "pointer";
     }
-    replaceSingleMappingNotice(elements.container, t("protected.single.notice"), "#a45b00");
+    replaceSingleMappingNotice(elements.container, t("protected.single.notice"), "esj-warning");
 }
 
-function replaceSingleMappingNotice(container: HTMLElement, text: string, color: string): void {
+function replaceSingleMappingNotice(
+    container: HTMLElement,
+    text: string,
+    tone: "esj-info" | "esj-warning" | "esj-error"
+): void {
     container.querySelector("#esj-single-mapping-warning")?.remove();
     container.appendChild(
-        el(
-            "span",
-            {
-                id: "esj-single-mapping-warning",
-                style: `display:block;margin-top:8px;color:${color};font-size:12px;line-height:1.5;`
-            },
-            [text]
-        )
+        el("span", { id: "esj-single-mapping-warning", className: "esj-notice " + tone, role: "status" }, [text])
     );
 }
 
@@ -80,13 +71,13 @@ function showSingleMappingPending(): void {
     const pending = t("mapping.single.pending");
     disableSingleExport(elements.txtButton, pending);
     disableSingleExport(elements.htmlButton, pending);
-    replaceSingleMappingNotice(elements.container, `⏳ ${pending}...`, "#666");
+    replaceSingleMappingNotice(elements.container, `⏳ ${pending}...`, "esj-info");
 }
 
 function showSingleMappingFailure(elements: SingleExportElements, reason: string): void {
     disableSingleExport(elements.txtButton, reason);
     disableSingleExport(elements.htmlButton, reason);
-    replaceSingleMappingNotice(elements.container, t("mapping.single.blocked", { reason }), "#c62828");
+    replaceSingleMappingNotice(elements.container, t("mapping.single.blocked", { reason }), "esj-error");
 }
 
 // 根据当前正文预检结果更新单章按钮与提示
@@ -119,7 +110,7 @@ async function updateSinglePageMappingUi(version: number): Promise<void> {
         enableSingleExport(elements.htmlButton);
         elements.container.querySelector("#esj-single-mapping-warning")?.remove();
         if (normalized.kind === "mapped") {
-            replaceSingleMappingNotice(elements.container, t("mapping.single.warning"), "#a45b00");
+            replaceSingleMappingNotice(elements.container, t("mapping.single.warning"), "esj-warning");
             elements.txtButton.setAttribute("aria-describedby", "esj-single-mapping-warning");
         }
     } catch (error) {
@@ -229,8 +220,7 @@ function createSingleExportButton(format: "txt" | "html"): HTMLElement {
         {
             id: isText ? "btn-download-single" : "btn-download-single-html",
             type: "button",
-            className: "btn btn-outline-secondary view-all",
-            style: `margin-left:${isText ? 5 : 10}px;cursor:pointer;`,
+            className: "btn btn-outline-secondary view-all esj-single-trigger",
             onclick: async () => {
                 if (singleExportInProgress || handleProtectedSingleExport(button)) {
                     return;
@@ -241,10 +231,12 @@ function createSingleExportButton(format: "txt" | "html"): HTMLElement {
                     return;
                 }
                 singleExportInProgress = true;
+                button.setAttribute("aria-busy", "true");
                 try {
                     await downloadCurrentPage(format);
                 } finally {
                     singleExportInProgress = false;
+                    button.removeAttribute("aria-busy");
                 }
             }
         },
