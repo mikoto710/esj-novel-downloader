@@ -50,8 +50,4 @@ docs: clarify contribution workflow
 
 保留 Skill 名称和自动发现设置。修改后校验 YAML 头和相对链接，确保 Codex 使用的 [`agents/openai.yaml`](.agents/skills/esj-downloader-dev/agents/openai.yaml) 中的描述和默认提示与正文一致。流程变化时用对应任务验证，纯措辞调整无需重走流程。
 
-`npm run format:check` 不包含 `.agents/skills`，需在仓库根目录单独检查。
-
-```sh
-npm exec -- prettier --check .agents/skills/esj-downloader-dev/SKILL.md .agents/skills/esj-downloader-dev/agents/openai.yaml
-```
+`npm run format` 和 `npm run format:check` 已覆盖 `.agents/skills/` 下的 Markdown 和 YAML 文件。

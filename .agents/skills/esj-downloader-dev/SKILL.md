@@ -16,7 +16,7 @@ Read [代码与注释](../../../CONTRIBUTING.md#代码与注释) before editing 
 - **Development and debugging.** Reuse existing code where it fits. Tie new abstractions, compatibility paths, and safeguards to a concrete need. Preserve cache write ownership, the distinction between saving and discarding on cancellation, and export isolation across tasks.
 - **Review.** For each defect, identify the trigger, impact, and supporting code or test. Separate optional simplifications from defects.
 - **Verification.** Select focused tests, stress tests, and browser or export checks from [Testing](../../../docs/testing.md). Run `npm run build` for script changes. Distinguish saved-page replay from live-site tests and file structure checks from reader rendering.
-- **Documentation.** Verify claims against the implementation. Check both READMEs for user-visible changes. For skill edits, follow [维护项目 Skill](../../../CONTRIBUTING.md#维护项目-skill), including the separate formatting check.
+- **Documentation.** Verify claims against the implementation. Check both READMEs for user-visible changes. For skill edits, follow [维护项目 Skill](../../../CONTRIBUTING.md#维护项目-skill).
 - **Glyph library.** When changing the index, decoder, bundled dependencies, licenses, or script version, follow [构建发行字库](../../../resources/README.md#构建发行字库). Running `npm run build:glyph` rewrites `src/storage/glyph-release.ts`. Append `-- --check` to verify an existing candidate without changing that file.
 
 ## Release tasks
