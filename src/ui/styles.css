@@ -69,23 +69,22 @@
     accent-color: var(--esj-accent);
 }
 
-/* 页面入口保留站点按钮和图标，仅统一脚本入口的间距和状态 */
-button:is(.esj-download-trigger, .esj-settings-trigger, .esj-single-trigger) {
+/* 详情页和论坛列表统一入口样式，单章按钮跟随原站章节导航 */
+button:is(.esj-download-trigger, .esj-settings-trigger) {
     margin-inline-start: 8px;
     cursor: pointer;
 }
 
-button:is(.esj-download-trigger, .esj-settings-trigger):disabled,
-button.esj-single-trigger[aria-disabled="true"] {
+button:is(.esj-download-trigger, .esj-settings-trigger):disabled {
     opacity: 0.65;
     cursor: not-allowed;
 }
 
-button:is(.esj-download-trigger, .esj-single-trigger)[aria-busy="true"] {
+button.esj-download-trigger[aria-busy="true"] {
     cursor: progress;
 }
 
-button:is(.esj-download-trigger, .esj-settings-trigger, .esj-single-trigger):focus-visible {
+button:is(.esj-download-trigger, .esj-settings-trigger):focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
 }
@@ -376,7 +375,7 @@ div.esj-window {
 }
 
 @media (pointer: coarse) {
-    button:is(.esj-download-trigger, .esj-settings-trigger, .esj-single-trigger),
+    button:is(.esj-download-trigger, .esj-settings-trigger),
     #esj-min-tray,
     .esj-window select,
     .esj-window input:where([type="number"], [type="text"], [type="password"], [type="search"]),

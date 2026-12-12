@@ -34,19 +34,23 @@ function disableSingleExport(button: HTMLElement, reason: string): void {
     button.setAttribute("aria-disabled", "true");
     button.removeAttribute("aria-describedby");
     button.setAttribute("title", reason);
+    button.style.opacity = "0.5";
+    button.style.cursor = "not-allowed";
 }
 
 function enableSingleExport(button: HTMLElement): void {
     delete button.dataset.esjProtected;
     button.setAttribute("aria-disabled", "false");
     button.removeAttribute("title");
+    button.style.opacity = "";
+    button.style.cursor = "pointer";
 }
 
 // 保留密码章节按钮入口，并引导用户先在原站解锁
 function guideSingleProtectedExport(elements: SingleExportElements): void {
     for (const button of [elements.txtButton, elements.htmlButton]) {
+        enableSingleExport(button);
         button.dataset.esjProtected = "true";
-        button.setAttribute("aria-disabled", "false");
         button.setAttribute("title", t("protected.single.buttonTitle"));
     }
     replaceSingleMappingNotice(elements.container, t("protected.single.notice"), "esj-warning");
@@ -220,7 +224,8 @@ function createSingleExportButton(format: "txt" | "html"): HTMLElement {
         {
             id: isText ? "btn-download-single" : "btn-download-single-html",
             type: "button",
-            className: "btn btn-primary view-all esj-single-trigger",
+            className: "btn btn-outline-secondary view-all",
+            style: `margin-left:${isText ? 5 : 10}px;cursor:pointer;`,
             onclick: async () => {
                 if (singleExportInProgress || handleProtectedSingleExport(button)) {
                     return;
