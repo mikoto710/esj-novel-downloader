@@ -166,7 +166,7 @@
     display: none;
 }
 
-.esj-search-clear {
+.esj-window .esj-search-clear {
     border: 0;
     background: transparent;
     padding: 2px 5px;
@@ -266,10 +266,6 @@
     gap: 8px;
     flex-wrap: wrap;
     flex-shrink: 0;
-}
-
-.esj-selection-toolbar button {
-    padding: 2px 6px;
 }
 
 .esj-selection-directory {
@@ -478,9 +474,5 @@
     #esj-range-selection summary,
     #esj-chapter-matches li {
         min-height: 44px;
-    }
-
-    #esj-range-search {
-        font-size: 16px;
     }
 }
