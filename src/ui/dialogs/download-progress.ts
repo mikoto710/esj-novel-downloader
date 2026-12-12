@@ -62,7 +62,7 @@ export function createDownloadPopup(
         const headerTitle = headerLabel.textContent || "";
         const statusText = headerTitle.replace(/^📘\s*/, "").trim() || t("download.popup.running");
 
-        createMinimizedTray(statusText);
+        createMinimizedTray(statusText).focus({ preventScroll: true });
     }
 
     const titleKey = mode === "selected" ? "download.popup.rangeTitle" : "download.popup.title";

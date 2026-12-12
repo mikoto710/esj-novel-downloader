@@ -89,7 +89,7 @@ describe("page action popup locks", () => {
         document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
         const tray = document.querySelector<HTMLButtonElement>("#esj-min-tray");
-        expect(tray).not.toBeNull();
+        expect(document.activeElement).toBe(tray);
         expectPageActionsDisabled(true);
         tray!.click();
         expect(document.querySelector("#esj-min-tray")).toBeNull();

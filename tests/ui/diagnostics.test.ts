@@ -131,8 +131,9 @@ describe("diagnostic history UI", () => {
         expect(document.querySelector("#esj-diagnostic-clear-confirm")).not.toBeNull();
         expect(document.querySelector("#esj-diagnostic-list")?.textContent).toContain("Diagnostic Book");
 
-        (document.querySelector("#esj-diagnostic-clear-cancel") as HTMLButtonElement).click();
+        document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         await vi.waitFor(() => expect(button.disabled).toBe(false));
+        expect(document.querySelector("#esj-diagnostics")?.contains(document.activeElement)).toBe(true);
         expect(document.querySelector("#esj-diagnostic-list")?.textContent).toContain("Diagnostic Book");
 
         button.click();

@@ -81,6 +81,7 @@ export function showDecisionDialog<T>(
     }
 
     return new Promise((resolve) => {
+        const opener = document.activeElement;
         let result = dismissed;
         const popup = createPopup((decision) => {
             if (popup.isConnected && (!owner || owner.isConnected)) {
@@ -100,6 +101,15 @@ export function showDecisionDialog<T>(
             releaseOwner?.();
             signal?.removeEventListener("abort", close);
             resolve(result);
+
+            if (owner && popup.contains(document.activeElement) && !(popup instanceof HTMLDialogElement)) {
+                // 触发控件可能因等待决策被禁用，回退到所属窗口的标题栏
+                const target =
+                    opener instanceof HTMLElement && owner.contains(opener) && !opener.matches(":disabled")
+                        ? opener
+                        : owner.querySelector<HTMLButtonElement>(".esj-common-header button");
+                target?.focus({ preventScroll: true });
+            }
         });
         signal?.addEventListener("abort", close, { once: true });
 
