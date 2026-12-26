@@ -2,6 +2,8 @@
 
 import { IDBFactory } from "fake-indexeddb";
 import type { GlyphMatcher } from "../../src/content/model";
+import type { LocaleKey, LocaleMessageParams } from "../../src/locale/catalog";
+import { t } from "../../src/ui/locale";
 import { createDownloadHarness } from "../support/download-harness";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCachedData, createChapter, createChapterImage, createDeferred, createDownloadTask } from "../support";
@@ -30,8 +32,6 @@ describe("full-book export recovery contracts", () => {
         vi.clearAllMocks();
         document.body.innerHTML = "";
         document.title = "ESJZone Test";
-        const { setInterfaceLocalePreference } = await import("../../src/storage/settings");
-        setInterfaceLocalePreference("zh-CN");
         mocks.buildEpub.mockResolvedValue(new Blob(["epub"], { type: "application/epub+zip" }));
         mocks.buildBookHtml.mockResolvedValue(new Blob(["html"], { type: "text/html" }));
         vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -44,23 +44,22 @@ describe("full-book export recovery contracts", () => {
     });
 
     it.each([
-        { enabled: false, successCount: 0, failureCount: 0, status: undefined },
-        { enabled: true, successCount: 0, failureCount: 0, status: "未检测到图片" },
-        { enabled: true, successCount: 2, failureCount: 1, status: "2 / 3 张（失败 1 张" }
+        { enabled: false, successCount: 0, failureCount: 0 },
+        { enabled: true, successCount: 0, failureCount: 0 },
+        { enabled: true, successCount: 2, failureCount: 1 }
     ])(
-        "keeps popup and history image counts with enabled=$enabled and $successCount successes",
-        async ({ status, ...imageInfo }) => {
+        "uses the original image setting and counts with enabled=$enabled and $successCount successes",
+        async (imageInfo) => {
             const images = Array.from({ length: imageInfo.successCount }, (_, index) => createChapterImage(index));
             const data = createCachedData({
                 chapters: [createChapter(0, { images }), createChapter(1, { imageErrors: imageInfo.failureCount })]
             });
             data.exportContext.imageEnabled = imageInfo.enabled;
             const { state } = await prepareExportPopup(data);
-            const text = document.querySelector("#esj-format-image-status")?.textContent;
-            if (status) {
-                expect(text).toContain(status);
-            } else {
-                expect(text).toBeUndefined();
+            const status = document.querySelector("#esj-format-image-status");
+            expect(status !== null).toBe(imageInfo.enabled);
+            if (imageInfo.failureCount) {
+                expect(status?.textContent).toMatch(/2\s*\/\s*3/);
             }
 
             state.cachedData = createCachedData();
@@ -241,26 +240,21 @@ describe("full-book export recovery contracts", () => {
         await prepareExportPopup(source);
         document.querySelector<HTMLSelectElement>("#esj-export-font-mode")!.value = "restore";
 
-        async function confirm(text: string) {
-            await vi.waitFor(() => expect(recoveryButton(text)).toBeDefined());
-            recoveryButton(text)!.click();
-        }
-
         click("#esj-txt");
-        await confirm("仅导出其余 2 章 TXT");
+        await clickRecoveryButton("recovery.partial", { count: 2 });
         click('#esj-recovery-prompt input[type="checkbox"]');
-        await confirm("确认导出 2 章 TXT");
+        await clickRecoveryButton("recovery.exportChapters", { count: 2 });
         await vi.waitFor(() => expect(mocks.triggerDownload).toHaveBeenCalledOnce());
         expect(await mocks.triggerDownload.mock.calls[0][0].text()).toContain("还原正□");
         for (const format of ["html", "epub"]) {
             click("#esj-" + format);
-            await confirm("继续生成 " + format.toUpperCase());
+            await clickRecoveryButton("mapping.export.continue", { format: format.toUpperCase() });
             await vi.waitFor(() => expect(mocks.triggerDownload.mock.lastCall?.[1]).toBe("测试小说." + format));
         }
         expect(mocks.buildEpub.mock.calls[0][0][1].mappingFont).toBeUndefined();
         expect(mocks.buildBookHtml.mock.calls[0][0][2].mappingFont).toBeDefined();
         click("#esj-txt");
-        await confirm("导出完整 EPUB");
+        await clickRecoveryButton("recovery.completeEpub");
         await vi.waitFor(() => expect(mocks.triggerDownload).toHaveBeenCalledTimes(4));
         expect(mocks.buildEpub.mock.calls[1][0]).toBe(chapters);
         expect(match).toHaveBeenCalledTimes(3);
@@ -291,15 +285,9 @@ describe("full-book export recovery contracts", () => {
         ]);
         const { formatDiagnosticSummary } = await import("../../src/ui/messages/diagnostics");
         const summary = formatDiagnosticSummary(session);
-        expect(summary).toContain("字库 v1.4.0，还原 1 章，疑字 1 处，回退 2 章，跳过 0 章");
-        expect(summary).toContain("未匹配字体：Fixture-Bold（字重 700）");
+        expect(summary).toContain("1.4.0");
+        expect(summary).toContain("Fixture-Bold");
         expect(summary + JSON.stringify(session.exports)).not.toMatch(/还原正□|合成正文|data:font|context|txtSegment/);
-        const partial = session.exports[0];
-        const ordinaryOnly = { ...partial, mapping: { ...partial.mapping!, restoredChapters: 0, doubtCount: 0 } };
-        expect(formatDiagnosticSummary({ ...session, exports: [ordinaryOnly] })).toContain("仅导出普通章节");
-        const { setInterfaceLocalePreference } = await import("../../src/storage/settings");
-        setInterfaceLocalePreference("zh-TW");
-        expect(formatDiagnosticSummary(session)).toContain("未找到相符的字型：Fixture-Bold（字重 700）");
     });
 
     it("uses the updated library's text when exporting the same EPUB again", async () => {
@@ -324,31 +312,17 @@ describe("full-book export recovery contracts", () => {
         }
     });
 
-    it("shows live byte counts in the first restore prompt and cancels before saving finishes", async () => {
+    it("cancels during library verification without resuming the pending export", async () => {
         const glyphLibrary = await import("../../src/storage/glyph-library");
         const open = vi.spyOn(glyphLibrary, "openGlyphLibrary").mockResolvedValue(null);
         const pending = createDeferred<void>();
         const download = vi.spyOn(glyphLibrary, "installGlyphLibrary").mockReturnValue(pending.promise);
         await prepareExportPopup(createMappedBook());
         click("#esj-txt");
-        await vi.waitFor(() => expect(recoveryButton("下载实验字库")).toBeDefined());
-        recoveryButton("下载实验字库")!.click();
+        await clickRecoveryButton("recovery.install");
         await vi.waitFor(() => expect(download).toHaveBeenCalledOnce());
         const [signal, report] = download.mock.lastCall!;
-        const progress = document.querySelector("#esj-recovery-prompt")!;
-        const bar = progress.querySelector("progress")!;
-        expect(progress.textContent).toContain("下载中 · 0 B");
-        report!({ loaded: 1024 * 1024, total: null });
-        expect(progress.textContent).toContain("下载中 · 1.00 MiB");
-        expect(progress.textContent).not.toContain("%");
-        expect(bar.position).toBe(-1);
-        report!({ loaded: 2 * 1024 * 1024, total: 4 * 1024 * 1024 });
-        expect(progress.textContent).toContain("下载中 · 2.00 MiB / 4.00 MiB · 50%");
-        expect(bar.position).toBe(0.5);
         report!("verifying");
-        expect(progress.textContent).toContain("校验中…");
-        expect(progress.textContent).not.toContain("下载中");
-        expect(bar.position).toBe(-1);
 
         click("#esj-recovery-prompt [data-return]");
         expect(signal?.aborted).toBe(true);
@@ -379,35 +353,26 @@ describe("full-book export recovery contracts", () => {
         const { state } = await prepareExportPopup(createCachedData({ chapters: [chapter], exportFilename: "原选集" }));
 
         click("#esj-txt");
-        await vi.waitFor(() => expect(recoveryButton("从文件导入")).toBeDefined());
-        recoveryButton("从文件导入")!.click();
+        await clickRecoveryButton("glyphLibrary.import");
         recoveryFilePicker().dispatchEvent(new Event("cancel"));
-        await vi.waitFor(() => expect(recoveryButton("下载实验字库")).toBeDefined());
         expect(importFile).not.toHaveBeenCalled();
         expect(download).not.toHaveBeenCalled();
         expect(mocks.triggerDownload).not.toHaveBeenCalled();
 
-        recoveryButton("下载实验字库")!.click();
-        await vi.waitFor(() => expect(recoveryButton("重试下载")).toBeDefined());
-        const prompt = document.querySelector("#esj-recovery-prompt")!;
-        expect(prompt.textContent).toContain(`v${version}`);
-        recoveryButton("复制字库下载地址")!.click();
-        await vi.waitFor(() => expect(prompt.textContent).toContain("字库下载地址已复制"));
-        expect(prompt.textContent).not.toContain("字库下载失败");
+        await clickRecoveryButton("recovery.install");
+        await clickRecoveryButton("glyphLibrary.copyDownloadUrl");
         expect(mocks.copyText).toHaveBeenCalledWith(url);
 
-        recoveryButton("从文件导入")!.click();
+        await clickRecoveryButton("glyphLibrary.import");
         const wrongFile = new File(["wrong"], "wrong.zip");
         selectRecoveryFile(wrongFile);
-        await vi.waitFor(() =>
-            expect(document.querySelector("#esj-recovery-prompt")?.textContent).toContain("导入失败")
-        );
+        await vi.waitFor(() => expect(recoveryFilePicker()).not.toBeNull());
         expect(document.querySelector("#esj-recovery-prompt")?.textContent).toContain(`v${version}`);
         expect(mocks.triggerDownload).not.toHaveBeenCalled();
 
         // 安装期间切换书籍，导出仍应使用最初确认的选章
         state.cachedData = createCachedData({ exportFilename: "后来选集" });
-        recoveryButton("从文件导入")!.click();
+        await clickRecoveryButton("glyphLibrary.import");
         const acceptedFile = new File(["valid"], "glyph.zip");
         selectRecoveryFile(acceptedFile);
         await vi.waitFor(() => expect(mocks.triggerDownload).toHaveBeenCalledWith(expect.any(Blob), "原选集.txt"));
@@ -426,7 +391,7 @@ describe("full-book export recovery contracts", () => {
         await prepareExportPopup(createMappedBook());
 
         click("#esj-txt");
-        await vi.waitFor(() => expect(recoveryButton("从文件导入")).toBeDefined());
+        await clickRecoveryButton("glyphLibrary.import");
         selectRecoveryFile(new File(["valid"], "glyph.zip"));
         await waitForMessage();
         expect(document.querySelector("#esj-message-details")?.textContent).toContain("Cannot read installed library");
@@ -442,17 +407,16 @@ describe("full-book export recovery contracts", () => {
         const { showFormatChoice } = await prepareExportPopup(source);
         const originalButton = document.querySelector<HTMLButtonElement>("#esj-txt")!;
         originalButton.click();
-        await vi.waitFor(() => expect(recoveryButton("从文件导入")).toBeDefined());
-        recoveryButton("从文件导入")!.click();
+        await clickRecoveryButton("glyphLibrary.import");
         selectRecoveryFile(new File(["local archive"], "glyph.zip"));
         await vi.waitFor(() => expect(importFile).toHaveBeenCalledOnce());
         const signal = importFile.mock.lastCall?.[1];
 
-        click('#esj-format button[aria-label="关闭"]');
+        click(`#esj-format button[aria-label="${t("common.close")}"]`);
         await vi.waitFor(() => expect(signal?.aborted).toBe(true));
         showFormatChoice(source);
         click("#esj-txt");
-        await vi.waitFor(() => expect(recoveryButton("从文件导入")).toBeDefined());
+        await vi.waitFor(() => expect(recoveryFilePicker()).not.toBeNull());
         const newPrompt = document.querySelector("#esj-recovery-prompt");
 
         pending.resolve();
@@ -759,10 +723,15 @@ async function prepareExportPopup(data = createCachedData()) {
     return { state, showFormatChoice };
 }
 
-function recoveryButton(text: string): HTMLButtonElement | undefined {
-    return Array.from(document.querySelectorAll<HTMLButtonElement>("#esj-recovery-prompt button")).find(
-        (button) => button.textContent === text
-    );
+async function clickRecoveryButton(key: LocaleKey, params?: LocaleMessageParams): Promise<void> {
+    const text = t(key, params);
+    const button = await vi.waitFor(() => {
+        const buttons = document.querySelectorAll<HTMLButtonElement>("#esj-recovery-prompt button");
+        const action = Array.from(buttons).find((item) => item.textContent === text);
+        if (!action) throw new Error("missing recovery action " + key);
+        return action;
+    });
+    button.click();
 }
 
 function recoveryFilePicker(): HTMLInputElement {

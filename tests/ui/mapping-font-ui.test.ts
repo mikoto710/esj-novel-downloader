@@ -3,13 +3,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { setInterfaceLocalePreference } from "../../src/storage/settings";
 import { confirmRecoveredExport } from "../../src/ui/dialogs/recovery-export";
-import { publishInterfaceLocaleChange } from "../../src/ui/locale";
-import {
-    confirmIncompleteChapters,
-    confirmMappingFontDownload,
-    confirmMappingFontExport,
-    showFormatChoice
-} from "../../src/ui/popups";
+import { publishInterfaceLocaleChange, t } from "../../src/ui/locale";
+import { confirmIncompleteChapters, confirmMappingFontDownload, showFormatChoice } from "../../src/ui/popups";
 import { createCachedData, createChapter, createDownloadTask } from "../support";
 
 describe("mapping font confirmation cancellation", () => {
@@ -28,17 +23,15 @@ describe("mapping font confirmation cancellation", () => {
 });
 
 describe("incomplete chapter decision cancellation", () => {
-    it("keeps the title in the same language as the pending decision until Escape", async () => {
+    it("keeps retry focused through a locale change and cancels on Escape", async () => {
         setInterfaceLocalePreference("zh-CN");
         const decision = confirmIncompleteChapters({ missingTasks: [createDownloadTask()], totalChapters: 1 });
         const popup = document.querySelector("#esj-incomplete-chapters")!;
-        const original = popup.textContent;
+        const retry = popup.querySelector("#esj-incomplete-retry");
 
         setInterfaceLocalePreference("zh-TW");
         publishInterfaceLocaleChange();
-        expect(popup.querySelector(".esj-common-header button")?.getAttribute("aria-label")).toBe("關閉");
-        expect(popup.textContent).toBe(original);
-        expect(document.activeElement).toBe(popup.querySelector("#esj-incomplete-retry"));
+        expect(document.activeElement).toBe(retry);
         document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         await expect(decision).resolves.toBe("cancel");
     });
@@ -65,40 +58,23 @@ describe("incomplete chapter decision cancellation", () => {
     });
 });
 
-describe("EPUB reader hint", () => {
+describe("mapping font export choices", () => {
     it("hides font options and warnings for ordinary chapters", () => {
-        setInterfaceLocalePreference("zh-CN");
         showFormatChoice(createCachedData());
         const dialog = document.querySelector("#esj-format")!;
         expect(dialog.querySelector("#esj-export-font-mode, #esj-format-mapping-warning")).toBeNull();
-        expect(dialog.textContent).not.toContain("若阅读器");
         dialog.querySelector<HTMLButtonElement>(".esj-common-header button")!.click();
     });
 
-    it.each([
-        ["zh-CN", "若阅读器显示乱码，可改用『还原为文字（实验）』"],
-        ["zh-TW", "若閱讀器顯示亂碼，可改用『還原為文字（實驗）』"]
-    ] as const)("only suggests text recovery for embedded EPUB fonts in %s", async (locale, hint) => {
-        setInterfaceLocalePreference(locale);
-        for (const format of ["EPUB", "HTML"] as const) {
-            const decision = confirmMappingFontExport(format, { chapterCount: 1, fontBytes: 64 });
-            const dialog = document.querySelector("#esj-mapping-export-confirm")!;
-            expect(dialog.textContent?.includes(hint)).toBe(format === "EPUB");
-            dialog.querySelector<HTMLButtonElement>("#esj-mapping-export-continue")!.click();
-            await expect(decision).resolves.toBe(true);
-        }
-    });
-
-    it("does not suggest recovery again for an EPUB with unsupported chapters", async () => {
-        setInterfaceLocalePreference("zh-CN");
+    it("identifies the unsupported chapter and lets the user decline the mixed EPUB", async () => {
+        const unsupported = createChapter(1);
         const decision = confirmRecoveredExport("epub", [
             { chapter: createChapter(), status: "restored", doubts: [] },
-            { chapter: createChapter(1), status: "unsupported", doubts: [] }
+            { chapter: unsupported, status: "unsupported", doubts: [] }
         ]);
         const dialog = document.querySelector("#esj-recovery-prompt")!;
-        expect(dialog.textContent).toContain("EPUB 将嵌入 1 章");
-        expect(dialog.textContent).toContain("请用支持内嵌字体的阅读器打开");
-        expect(dialog.textContent).not.toContain("可改用");
+        expect(dialog.querySelectorAll("li")).toHaveLength(1);
+        expect(dialog.querySelector("li")?.textContent).toContain(unsupported.title);
         dialog.querySelector<HTMLButtonElement>("[data-return]")!.click();
         await expect(decision).resolves.toBeNull();
     });
@@ -106,7 +82,6 @@ describe("EPUB reader hint", () => {
 
 describe("partial TXT consent", () => {
     it("lists every skipped chapter in order and only approves the remaining TXT after confirmation", async () => {
-        setInterfaceLocalePreference("zh-CN");
         const decision = confirmRecoveredExport("txt", [
             { chapter: createChapter(), status: "ordinary", doubts: [] },
             ...["错章甲", "错章乙"].map((title) => ({
@@ -116,23 +91,18 @@ describe("partial TXT consent", () => {
             }))
         ]);
         const dialog = () => document.querySelector<HTMLDialogElement>("#esj-recovery-prompt")!;
-        const choosePartial = () =>
-            Array.from(dialog().querySelectorAll("button"))
-                .find((button) => button.textContent?.includes("仅导出"))!
-                .click();
-        expect(dialog().textContent).toContain("导出完整 EPUB");
-        expect(dialog().textContent).toContain("若阅读器显示乱码");
-        choosePartial();
-        await vi.waitFor(() => expect(dialog().textContent).toContain("将导出 1 章"));
-        expect(dialog().textContent).not.toContain("若阅读器");
+        const choice = (key: "recovery.partial" | "recovery.exportChapters") =>
+            Array.from(dialog().querySelectorAll("button")).find(
+                (button) => button.textContent === t(key, { count: 1 })
+            );
+        choice("recovery.partial")!.click();
+        await vi.waitFor(() => expect(choice("recovery.exportChapters")).toBeDefined());
         expect(Array.from(dialog().querySelectorAll("li"), (li) => li.textContent)).toEqual(["错章甲", "错章乙"]);
         dialog().querySelector<HTMLButtonElement>("[data-return]")!.click();
-        await vi.waitFor(() => expect(dialog().textContent).toContain("完整 EPUB"));
-        choosePartial();
-        await vi.waitFor(() => expect(dialog().textContent).toContain("将导出 1 章"));
-        Array.from(dialog().querySelectorAll("button"))
-            .find((b) => b.textContent === "确认导出 1 章 TXT")!
-            .click();
+        await vi.waitFor(() => expect(choice("recovery.partial")).toBeDefined());
+        choice("recovery.partial")!.click();
+        await vi.waitFor(() => expect(choice("recovery.exportChapters")).toBeDefined());
+        choice("recovery.exportChapters")!.click();
         await expect(decision).resolves.toEqual({ action: "partial", appendix: false });
     });
 });

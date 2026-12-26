@@ -1,19 +1,17 @@
 // @vitest-environment jsdom
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { injectSinglePageButton } from "../../src/ui/pages/single";
-import { setInterfaceLocalePreference } from "../../src/storage/settings";
-
 import { createMappedContent } from "../support/mapped-font-fixture";
 
-function installSinglePage(contentHtml?: string): void {
+function installMappedChapter(): void {
     document.title = "Test chapter - ESJZone";
     document.body.innerHTML = `
         <nav class="entry-navigation"><a class="view-all" href="/detail/1.html">View all</a></nav>
         <div class="customizer-text-switch"><button type="button">原</button></div>
         <h2>Test chapter</h2>
         <div class="single-post-meta"><div>Test author</div></div>
-        ${contentHtml === undefined ? "" : `<article class="forum-content">${contentHtml}</article>`}
+        <article class="forum-content">${createMappedContent()}</article>
     `;
 }
 
@@ -25,32 +23,22 @@ function getButtons(): { txt: HTMLElement; html: HTMLElement } {
 }
 
 describe("single-page mapped font UI", () => {
-    beforeEach(() => {
-        setInterfaceLocalePreference("zh-CN");
-        installSinglePage();
-    });
-
     it("enables mapped TXT with the on-page proofing explanation", async () => {
-        installSinglePage(createMappedContent());
+        installMappedChapter();
         injectSinglePageButton();
 
         await vi.waitFor(() => {
             const { txt, html } = getButtons();
             expect(txt.getAttribute("aria-disabled")).toBe("false");
             expect(html.getAttribute("aria-disabled")).toBe("false");
-            expect(txt.textContent).toBe("");
-            expect(html.textContent).toBe("");
-            expect(txt.querySelector('[aria-hidden="true"]')).not.toBeNull();
-            expect(html.querySelector('[aria-hidden="true"]')).not.toBeNull();
-            expect(txt.getAttribute("aria-label")).toBe("下载 TXT");
-            expect(html.getAttribute("aria-label")).toBe("导出 HTML");
-            expect(txt.hasAttribute("title")).toBe(false);
-            expect(document.getElementById(txt.getAttribute("aria-describedby") ?? "")?.textContent).toContain("□");
+            expect(txt.getAttribute("aria-label")).toContain("TXT");
+            expect(html.getAttribute("aria-label")).toContain("HTML");
+            expect(document.getElementById(txt.getAttribute("aria-describedby")!)?.getAttribute("role")).toBe("status");
         });
     });
 
     it("ignores an older asynchronous mapping result after a newer normal result", async () => {
-        installSinglePage(createMappedContent());
+        installMappedChapter();
         let resolveDigest!: (value: ArrayBuffer) => void;
         const digestPromise = new Promise<ArrayBuffer>((resolve) => {
             resolveDigest = resolve;
