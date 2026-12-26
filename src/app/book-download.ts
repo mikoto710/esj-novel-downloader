@@ -449,6 +449,7 @@ async function executeBookDownload(
                 storageFailure: toStorageFailure(deadline.signal.reason)
             };
         }
+
         if (diagnosticStarted) {
             if (exportReadyDiagnostic && result?.status === "ready") {
                 // 锁释放还可能接到远程清理或发现所有权丢失，终态与最终交付的结果一致
@@ -477,68 +478,32 @@ async function executeBookDownload(
                 );
             }
         }
+
         const wasCurrent = isCurrentDownload(lock.taskId);
-        let data: CachedData | undefined;
+        let published: CachedData | undefined;
         try {
             cleanup();
             if (finalization.discardRequested || finalization.ownershipLost || result?.status === "failed") {
                 clearRuntimeCacheSession(bookId, lock.taskId);
             } else if (wasCurrent && result?.status === "ready") {
-                data = filename ? { ...result.data, exportFilename: filename } : result.data;
-                publishCachedExport(data, lock.taskId);
+                published = filename ? { ...result.data, exportFilename: filename } : result.data;
+                publishCachedExport(published, lock.taskId);
             }
         } finally {
             releaseActiveDownload(lock.taskId);
         }
-        const cacheCleanupFailure = result?.status === "ready" ? result.cacheCleanupFailure : undefined;
-        if (cacheCleanupFailure) {
+
+        if (result?.status === "ready" && result.cacheCleanupFailure) {
+            const { reason, message } = result.cacheCleanupFailure;
             recordBrowserDiagnosticFailure(
-                {
-                    scope: "storage",
-                    stage: "cache-clear",
-                    code: cacheCleanupFailure.reason,
-                    message: cacheCleanupFailure.message
-                },
+                { scope: "storage", stage: "cache-clear", code: reason, message },
                 lock.taskId
             );
         }
         if (wasCurrent && !state.activeDownload) {
-            if (result?.status === "failed") {
-                if (result.failure.kind === "mapping-font") {
-                    showMappingFontFailure(result.failure.failures);
-                } else {
-                    showDownloadTerminalFailure(result.failure);
-                }
-            } else if (finalization.ownershipLost) {
-                showDownloadTerminalFailure({
-                    kind: "cancellation",
-                    outcome: "ownership-lost",
-                    storageFailure: finalization.failure
-                });
-            } else if (result?.status === "cancelled" && result.outcome !== "saved" && result.outcome !== "discarded") {
-                showDownloadTerminalFailure({
-                    kind: "cancellation",
-                    outcome: result.outcome,
-                    storageFailure: result.storageFailure
-                });
-            } else {
-                if (data) {
-                    showFormatChoice(data);
-                }
-                const warning = finalization.failure ?? cacheCleanupFailure;
-                if (warning && finalization.discardRequested && warning.operation === "clear") {
-                    showCacheDiscardFailure(warning);
-                } else if (warning) {
-                    showMessagePopup({
-                        tone: "warning",
-                        title: t("download.terminal.cleanupWarning.title"),
-                        message: t("download.terminal.cleanupWarning.message"),
-                        details: formatStorageFailure(warning)
-                    });
-                }
-            }
+            showBookDownloadResult(result, finalization, published);
         }
-        if (data && downloadPlan.retainCacheOnSuccess) {
+        if (published && downloadPlan.retainCacheOnSuccess) {
             publishCacheSyncEvent({ type: "cache-saved", bookId, taskId: lock.taskId });
         }
     }
@@ -549,6 +514,56 @@ interface BookDownloadFinalizationResult {
     discardRequested: boolean;
     ownershipLost: boolean;
     failure: StorageFailure | null;
+}
+
+// 优先提示下载失败，普通清理警告不阻止已发布的结果导出
+function showBookDownloadResult(
+    result: DownloadResult | undefined,
+    finalization: BookDownloadFinalizationResult,
+    published: CachedData | undefined
+): void {
+    if (result?.status === "failed") {
+        if (result.failure.kind === "mapping-font") {
+            showMappingFontFailure(result.failure.failures);
+        } else {
+            showDownloadTerminalFailure(result.failure);
+        }
+        return;
+    }
+    if (finalization.ownershipLost) {
+        showDownloadTerminalFailure({
+            kind: "cancellation",
+            outcome: "ownership-lost",
+            storageFailure: finalization.failure
+        });
+        return;
+    }
+    if (result?.status === "cancelled" && result.outcome !== "saved" && result.outcome !== "discarded") {
+        showDownloadTerminalFailure({
+            kind: "cancellation",
+            outcome: result.outcome,
+            storageFailure: result.storageFailure
+        });
+        return;
+    }
+
+    if (published) {
+        showFormatChoice(published);
+    }
+    const warning = finalization.failure ?? (result?.status === "ready" ? result.cacheCleanupFailure : undefined);
+    if (!warning) {
+        return;
+    }
+    if (finalization.discardRequested && warning.operation === "clear") {
+        showCacheDiscardFailure(warning);
+    } else {
+        showMessagePopup({
+            tone: "warning",
+            title: t("download.terminal.cleanupWarning.title"),
+            message: t("download.terminal.cleanupWarning.message"),
+            details: formatStorageFailure(warning)
+        });
+    }
 }
 
 // 处理缓存清除请求，并在所有退出路径停止心跳、释放锁

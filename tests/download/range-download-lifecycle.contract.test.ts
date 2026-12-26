@@ -37,6 +37,7 @@ describe("range download lifecycle", () => {
         await resetBrowserDownloadHarness();
         window.history.replaceState({}, "", "/detail/100.html");
         document.title = "测试小说";
+        mocks.getImageDownloadSetting.mockReturnValue(false);
         mocks.selectionPopup.mockResolvedValue({ action: "cancel" });
         mocks.runDownload.mockResolvedValue({ status: "ready", data: createCachedData() });
         mocks.previewCache.mockResolvedValue({ valid: true, size: 1, indexes: [0], compatibility: "compatible" });
@@ -51,9 +52,8 @@ describe("range download lifecycle", () => {
     });
 
     it("keeps directory selection outside the lock, then claims the latest cache under the book lock", async () => {
-        const settings = await import("../../src/storage/settings");
-        const readImages = vi.spyOn(settings, "getImageDownloadSetting").mockReturnValue(false);
-        const readConcurrency = vi.spyOn(settings, "getConcurrency").mockReturnValue(2);
+        const readImages = mocks.getImageDownloadSetting;
+        const readConcurrency = mocks.getConcurrency.mockReturnValue(2);
         const selectionDecision = createDeferred<{
             action: "download";
             selection: ChapterSelection;
@@ -148,6 +148,8 @@ describe("range download lifecycle", () => {
     });
     it("retains a sparse selection and filename when incompatible cache requires confirmation again", async () => {
         const selection = { mode: "selected", sourceTotalChapters: 3, indexes: [0, 2] };
+        const release = createDeferred<"released">();
+        mocks.release.mockReturnValueOnce(release.promise);
         mocks.selectionPopup
             .mockResolvedValueOnce({ action: "download", selection, filename: "选读" })
             .mockResolvedValueOnce({ action: "cancel" });
@@ -161,18 +163,22 @@ describe("range download lifecycle", () => {
         const old = createCachedData();
         state.cachedData = old;
 
-        await runBookDownload({
+        const running = runBookDownload({
             bookId: "100",
             sourcePageType: "detail",
             pageTitle: "Book",
             loadPlan: async () => plan
         });
+        try {
+            await vi.waitFor(() => expect(mocks.release).toHaveBeenCalledOnce());
+            expect(mocks.selectionPopup).toHaveBeenCalledOnce();
+        } finally {
+            release.resolve("released");
+            await running;
+        }
 
         expect(mocks.runDownload).not.toHaveBeenCalled();
-        expect(mocks.release).toHaveBeenCalledOnce();
-        expect(mocks.release.mock.invocationCallOrder[0]).toBeLessThan(
-            mocks.selectionPopup.mock.invocationCallOrder[1]
-        );
+        expect(mocks.selectionPopup).toHaveBeenCalledTimes(2);
         expect(mocks.selectionPopup).toHaveBeenLastCalledWith(
             expect.objectContaining({
                 cacheWillBeInvalidated: true,

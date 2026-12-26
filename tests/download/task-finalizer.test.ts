@@ -9,6 +9,7 @@ import {
     getBrowserDownloadMocks,
     resetBrowserDownloadHarness
 } from "../support/browser-download-harness";
+import { createMappedContent } from "../support/mapped-font-fixture";
 import { deleteTestDatabase } from "../support/resources";
 
 const mocks = getBrowserDownloadMocks();
@@ -71,6 +72,7 @@ describe("book download task finalization through the app entry", () => {
 
     it("does not remove a newer handle when the old lock release fails", async () => {
         const { startRuntimeCacheSession } = await import("../../src/app/page-session");
+        const { showMessagePopup } = await import("../../src/ui/dialogs/message");
         startRuntimeCacheSession(createCacheMeta(), runtime.task.lock.taskId, 1);
         const newer = { bookId: "200", taskId: "task-200", requestCancellation: vi.fn() };
         mocks.release.mockImplementationOnce(async () => {
@@ -81,6 +83,7 @@ describe("book download task finalization through the app entry", () => {
         expect(runtime.state.activeDownload).toBe(newer);
         expect(runtime.state.runtimeCacheSession).toBeNull();
         expect(mocks.stopHeartbeat).toHaveBeenCalledOnce();
+        expect(showMessagePopup).not.toHaveBeenCalled();
     });
 
     it("preserves the previous export when stopping and discarding a new task", async () => {
@@ -105,6 +108,10 @@ describe("completed book results at cleanup", () => {
         "keeps the completed export and diagnostic after %s",
         async (step) => {
             const { showMessagePopup } = await import("../../src/ui/dialogs/message");
+            mocks.showFormatChoice.mockImplementationOnce((data) => {
+                expect(runtime.state.activeDownload).toBeNull();
+                expect(data).toBe(runtime.state.cachedData);
+            });
             if (step) {
                 const operation = step === "clear" ? mocks.clearCache : mocks.release;
                 operation.mockRejectedValueOnce(new DOMException("storage unavailable", "InvalidStateError"));
@@ -113,9 +120,10 @@ describe("completed book results at cleanup", () => {
             await runtime.start(options());
 
             expect(runtime.state.cachedData?.chapters).toHaveLength(1);
-            expect(mocks.showFormatChoice).toHaveBeenCalledWith(runtime.state.cachedData);
+            expect(mocks.showFormatChoice).toHaveBeenCalledOnce();
             if (step) {
                 expect(showMessagePopup).toHaveBeenCalledWith(expect.objectContaining({ tone: "warning" }));
+                expect(showMessagePopup).toHaveBeenCalledAfter(mocks.showFormatChoice);
             } else {
                 expect(showMessagePopup).not.toHaveBeenCalled();
             }
@@ -127,6 +135,25 @@ describe("completed book results at cleanup", () => {
             });
         }
     );
+
+    it("reports the chapter font failure even when lock release also detects ownership loss", async () => {
+        const input = options();
+        mocks.parseChapterHtml.mockReturnValue({
+            title: "测试章节",
+            author: "",
+            contentHtml: createMappedContent({ sectionFamily: "9" }),
+            contentText: "合成正文"
+        });
+        mocks.release.mockResolvedValueOnce("ownership-lost");
+
+        await runtime.start(input);
+
+        expect(mocks.showMappingFontFailure).toHaveBeenCalledWith([
+            expect.objectContaining({ task: input.tasks[0], code: "css-invalid" })
+        ]);
+        expect(mocks.showTerminalFailure).not.toHaveBeenCalled();
+        expect(mocks.showFormatChoice).not.toHaveBeenCalled();
+    });
 
     it("removes a failed task summary while retaining the previous export", async () => {
         const previous = createCachedData();
