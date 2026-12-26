@@ -124,7 +124,7 @@ export function createDownloadSelectionPopup(options: DownloadSelectionPopupOpti
     const unavailable = () => Boolean(stage || preview.preparationErrorKey || !preview.tasks.length);
 
     // 下载方式与文件名输入
-    const header = createCommonHeader(t("range.title"), () => finish({ action: "cancel" }));
+    const header = createCommonHeader("range.title", () => finish({ action: "cancel" }));
     const allMode = el("input", {
         id: "esj-download-all",
         type: "radio",
@@ -282,7 +282,6 @@ export function createDownloadSelectionPopup(options: DownloadSelectionPopupOpti
         allText.textContent = t("range.modeAll");
         selectedText.textContent = t("range.modeRange");
         mode.setAttribute("aria-label", t("selection.downloadMode"));
-        header.querySelector("span")!.textContent = t("range.title");
         bookTitle.textContent = preview.bookTitle || "";
         bookTitle.hidden = !preview.bookTitle;
         bookDetails.hidden = !preview.bookTitle && disabled;

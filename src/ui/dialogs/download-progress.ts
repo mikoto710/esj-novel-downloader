@@ -17,7 +17,7 @@ export function showBookDownloadInProgressPopup(lock: BookDownloadLock): void {
 
     // 冲突窗口只说明已有任务，确认和关闭都不影响另一页面的下载
     const popup = el("div", { id: "esj-book-lock" }, [
-        createCommonHeader(t("download.conflict.title"), closeAction),
+        createCommonHeader(el("span", {}, [t("download.conflict.title")]), closeAction),
         el("div", { className: "esj-body" }, [t("download.conflict.message", { source: sourceText })]),
         el("div", { className: "esj-footer" }, [
             el("button", { type: "button", className: "esj-primary", onclick: closeAction }, [
@@ -66,10 +66,8 @@ export function createDownloadPopup(
     }
 
     const titleKey = mode === "selected" ? "download.popup.rangeTitle" : "download.popup.title";
-    const header = createCommonHeader(t(titleKey), onClose, onMinimize);
-    const headerLabel = header.querySelector("span")!;
-    headerLabel.id = "esj-title";
-    bindInterfaceText(headerLabel, titleKey);
+    const headerLabel = bindInterfaceText(el("span", { id: "esj-title" }), titleKey);
+    const header = createCommonHeader(headerLabel, onClose, onMinimize);
 
     // 进度条展示本次任务的完成比例，详细过程写入下方日志
     const progressBar = el("div", { id: "esj-progress" });

@@ -127,10 +127,9 @@ export function promptProtectedChapterPassword(
         }
     };
     const cancelTaskAction = () => finishOrNotify({ action: "cancel" });
-    const header = createCommonHeader("", cancelTaskAction);
+    const header = createCommonHeader("protected.required", cancelTaskAction);
 
     // 正文先定位受保护章节，再提供原页链接、密码输入和反馈
-    const headerLabel = header.querySelector("span");
     const position = el("div", { id: "esj-protected-position", className: "esj-muted" });
     const openChapter = el("a", {
         href: prompt.task.url,
@@ -184,9 +183,6 @@ export function promptProtectedChapterPassword(
     popup.dataset.esjProtectedMessageState = "prompt";
 
     function refreshPromptText(): void {
-        if (headerLabel) {
-            headerLabel.textContent = t("protected.required");
-        }
         position.textContent = t(
             prompt.selectionMode === "selected" ? "protected.positionRange" : "protected.position",
             {

@@ -86,6 +86,8 @@ describe("page action popup locks", () => {
         createPageActions();
         const cancel = vi.fn();
         const popup = createDownloadPopup("all", cancel);
+        expect(popup.getAttribute("aria-labelledby")).toBe("esj-title");
+        expect(document.activeElement).toBe(popup.querySelector(".esj-common-header button"));
         document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
         const tray = document.querySelector<HTMLButtonElement>("#esj-min-tray");

@@ -2,6 +2,7 @@ import { formatSelectionSummary, isPartialSelectionSummary } from "../messages/s
 import {
     exportBook,
     getBookFontOptions,
+    getBookImageInfo,
     type CachedData,
     type ExportFormat,
     type ExportFailureStage
@@ -47,7 +48,7 @@ export function showFormatChoice(data: CachedData): void {
         removeElement(popup);
     };
 
-    const header = createCommonHeader(t("export.title"), closeAction);
+    const header = createCommonHeader("export.title", closeAction);
 
     // 信息区展示当前导出快照的封面、插图和字体情况
     const coverStatus = el("div", {
@@ -55,14 +56,12 @@ export function showFormatChoice(data: CachedData): void {
         className: data.metadata.coverBlob ? "esj-success" : "esj-error"
     });
 
-    const imageSuccessCount = data.chapters.reduce((count, chapter) => count + (chapter.images?.length || 0), 0);
-    const imageFailureCount = data.chapters.reduce((count, chapter) => count + (chapter.imageErrors || 0), 0);
-    const imageTotalCount = imageSuccessCount + imageFailureCount;
-    const isImageDownloadEnabled = data.exportContext.imageEnabled;
-    const imageStatus = isImageDownloadEnabled
+    const images = getBookImageInfo(data);
+    const imageTotalCount = images.successCount + images.failureCount;
+    const imageStatus = images.enabled
         ? el("div", {
               id: "esj-format-image-status",
-              className: imageTotalCount === 0 ? "esj-muted" : imageFailureCount > 0 ? "esj-warning" : "esj-success"
+              className: imageTotalCount === 0 ? "esj-muted" : images.failureCount > 0 ? "esj-warning" : "esj-success"
           })
         : "";
 
@@ -121,10 +120,6 @@ export function showFormatChoice(data: CachedData): void {
 
     // 原地更新按钮文案，保留进行中的生成状态和事件绑定
     const refreshFormatChoiceText = () => {
-        const headerLabel = header.querySelector("span");
-        if (headerLabel) {
-            headerLabel.textContent = t("export.title");
-        }
         coverStatus.textContent = t(data.metadata.coverBlob ? "export.coverReady" : "export.coverMissing");
         bookStatus.textContent = t("export.bookReady", { title: data.metadata.title });
         chapterStatus.textContent = partial
@@ -133,8 +128,8 @@ export function showFormatChoice(data: CachedData): void {
         if (imageStatus instanceof HTMLElement) {
             imageStatus.textContent =
                 imageTotalCount > 0
-                    ? `${t("export.images", { success: imageSuccessCount, total: imageTotalCount })}${
-                          imageFailureCount > 0 ? t("export.imagesFailed", { count: imageFailureCount }) : ""
+                    ? `${t("export.images", { success: images.successCount, total: imageTotalCount })}${
+                          images.failureCount > 0 ? t("export.imagesFailed", { count: images.failureCount }) : ""
                       }`
                     : t("export.imagesNone");
         }

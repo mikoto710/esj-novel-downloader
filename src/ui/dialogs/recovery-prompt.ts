@@ -14,7 +14,7 @@ interface Choice<T> {
 
 function dialog(title: string, body: (Node | string)[], buttons: HTMLElement[], dismiss: () => void) {
     return el("dialog", { id: "esj-recovery-prompt", className: "esj-recovery-dialog" }, [
-        createCommonHeader(title, dismiss),
+        createCommonHeader(el("span", {}, [title]), dismiss),
         el("div", { className: "esj-body esj-recovery-body" }, body),
         el("div", { className: "esj-footer" }, buttons)
     ]);

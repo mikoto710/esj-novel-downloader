@@ -51,9 +51,10 @@ export function showMessagePopup(options: MessagePopupOptions): HTMLElement {
             : options.details.join("\n")
         : "";
     const close = () => removeElement(popup);
-    const titleId = "esj-message-title";
-    const header = createCommonHeader(`${presentation.icon} ${options.title || t(presentation.title)}`, close);
-    header.querySelector("span")?.setAttribute("id", titleId);
+    const title = el("span", { id: "esj-message-title" }, [
+        `${presentation.icon} ${options.title || t(presentation.title)}`
+    ]);
+    const header = createCommonHeader(title, close);
 
     // 摘要始终展示，详细错误按需追加到同一滚动正文区
     const bodyChildren: Array<string | Node> = [

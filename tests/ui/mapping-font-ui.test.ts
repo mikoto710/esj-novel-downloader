@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { setInterfaceLocalePreference } from "../../src/storage/settings";
 import { confirmRecoveredExport } from "../../src/ui/dialogs/recovery-export";
+import { publishInterfaceLocaleChange } from "../../src/ui/locale";
 import {
     confirmIncompleteChapters,
     confirmMappingFontDownload,
@@ -27,6 +28,21 @@ describe("mapping font confirmation cancellation", () => {
 });
 
 describe("incomplete chapter decision cancellation", () => {
+    it("keeps the title in the same language as the pending decision until Escape", async () => {
+        setInterfaceLocalePreference("zh-CN");
+        const decision = confirmIncompleteChapters({ missingTasks: [createDownloadTask()], totalChapters: 1 });
+        const popup = document.querySelector("#esj-incomplete-chapters")!;
+        const original = popup.textContent;
+
+        setInterfaceLocalePreference("zh-TW");
+        publishInterfaceLocaleChange();
+        expect(popup.querySelector(".esj-common-header button")?.getAttribute("aria-label")).toBe("關閉");
+        expect(popup.textContent).toBe(original);
+        expect(document.activeElement).toBe(popup.querySelector("#esj-incomplete-retry"));
+        document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        await expect(decision).resolves.toBe("cancel");
+    });
+
     it("cancels the decision if its dialog is removed externally", async () => {
         const decision = confirmIncompleteChapters({ missingTasks: [createDownloadTask()], totalChapters: 1 });
 

@@ -8,7 +8,7 @@ import {
 } from "../../storage/glyph-library";
 import { setMappingExportMode, type MappingExportMode } from "../../storage/settings";
 import { el, registerElementCleanup, removeElement } from "../dom";
-import { bindInterfaceText, t } from "../locale";
+import { bindInterfaceText } from "../locale";
 import { formatMappingFontBytes } from "../messages/mapping-font";
 import { createCommonHeader } from "./common";
 import { createGlyphDownloadCopy, createGlyphDownloadProgress, createGlyphFileInput } from "./glyph-library-actions";
@@ -216,12 +216,11 @@ export function showFontSettings(
     });
 
     // 原生对话框处理 Esc 和焦点返回，主窗仍在原处保持滚动状态
-    const header = createCommonHeader(t("settings.font.title"), () => {
+    const heading = bindInterfaceText(el("h1", { id: "esj-font-settings-title" }), "settings.font.title");
+    const header = createCommonHeader(heading, () => {
         abort();
         dialog.close();
     });
-    const heading = bindInterfaceText(el("h1", { id: "esj-font-settings-title" }), "settings.font.title");
-    header.firstElementChild?.replaceWith(heading);
     const dialog = el(
         "dialog",
         {

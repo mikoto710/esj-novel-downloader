@@ -5,18 +5,18 @@ import {
     listDownloadHistory,
     removeDownloadHistory
 } from "../../storage/history";
-import type { DownloadFormat } from "../../export/filename";
+import type { LocaleKey } from "../../locale/catalog";
 import type { DownloadHistoryItem } from "../../storage/history";
 import { el, registerElementCleanup, removeElement } from "../dom";
-import { subscribeInterfaceLocaleChange, t } from "../locale";
+import { bindInterfaceText, subscribeInterfaceLocaleChange, t } from "../locale";
 import { createCommonHeader, createConfirmationPopup, mountPageWindow, showDecisionDialog } from "./common";
 import { createDownloadHistoryTable } from "./download-history-table";
 import { showMessagePopup } from "./message";
 
 let disposeActiveHistoryPopup: (() => void) | null = null;
 
-function selectOptions(values: Array<[string, string]>): HTMLElement[] {
-    return values.map(([value, text]) => el("option", { value }, [text]));
+function filterOption(value: string, key: LocaleKey): HTMLElement {
+    return bindInterfaceText(el("option", { value }), key);
 }
 
 // 确认清空全部下载记录，关闭视为取消
@@ -57,39 +57,25 @@ export function createDownloadHistoryPopup(): void {
     const close = () => {
         removeElement(popup);
     };
-    const header = createCommonHeader(t("history.title"), close);
+    const header = createCommonHeader("history.title", close);
 
     // 三个筛选器只改变当前展示，记录本身仍保留在完整列表中
-    const scopeSelect = el(
-        "select",
-        {},
-        selectOptions([
-            ["all", t("history.filter.allType")],
-            ["book", t("history.filter.book")],
-            ["range", t("history.filter.range")],
-            ["single", t("history.filter.single")]
-        ])
-    );
-    const formatSelect = el(
-        "select",
-        {},
-        selectOptions([
-            ["all", t("history.filter.allFormat")],
-            ["txt", "TXT"],
-            ["epub", "EPUB"],
-            ["html", "HTML"]
-        ])
-    );
-    const sourceSelect = el(
-        "select",
-        {},
-        selectOptions([
-            ["all", t("history.filter.allSource")],
-            ["detail", t("history.source.detail")],
-            ["forum", t("history.source.forum")],
-            ["single", t("history.source.single")]
-        ])
-    );
+    const scopeSelect = el("select", {}, [
+        filterOption("all", "history.filter.allType"),
+        filterOption("book", "history.filter.book"),
+        filterOption("range", "history.filter.range"),
+        filterOption("single", "history.filter.single")
+    ]);
+    const formatSelect = el("select", {}, [
+        filterOption("all", "history.filter.allFormat"),
+        ...["txt", "epub", "html"].map((value) => el("option", { value }, [value.toUpperCase()]))
+    ]);
+    const sourceSelect = el("select", {}, [
+        filterOption("all", "history.filter.allSource"),
+        filterOption("detail", "history.source.detail"),
+        filterOption("forum", "history.source.forum"),
+        filterOption("single", "history.source.single")
+    ]);
     const summary = el("span", { className: "esj-muted" });
     const historyTable = createDownloadHistoryTable((id) => refreshAfterDeletion(removeDownloadHistory(id)));
     const listBox = el("div", { className: "esj-history-list esj-compact" }, [historyTable.element]);
@@ -126,9 +112,9 @@ export function createDownloadHistoryPopup(): void {
 
     // 按导出范围、格式和来源筛选并重建记录列表
     function render(): void {
-        const scope = (scopeSelect as HTMLSelectElement).value;
-        const format = (formatSelect as HTMLSelectElement).value as "all" | DownloadFormat;
-        const source = (sourceSelect as HTMLSelectElement).value;
+        const scope = scopeSelect.value;
+        const format = formatSelect.value;
+        const source = sourceSelect.value;
         const filtered = items.filter(
             (item) =>
                 (scope === "all" ||
@@ -152,36 +138,24 @@ export function createDownloadHistoryPopup(): void {
     [scopeSelect, formatSelect, sourceSelect].forEach((select) => select.addEventListener("change", render));
 
     // 底部清空作用于全部历史，不受当前筛选条件限制
-    const clearButton = el(
-        "button",
-        {
+    const clearButton = bindInterfaceText(
+        el("button", {
             id: "esj-history-clear",
             type: "button",
             className: "esj-danger-outline",
             onclick: clearHistory
-        },
-        [t("history.action.clearAll")]
+        }),
+        "history.action.clearAll"
     );
-    const refreshButton = el(
-        "button",
-        {
-            id: "esj-history-refresh",
-            type: "button",
-            onclick: refreshHistory
-        },
-        [t("cache.action.refresh")]
+    const refreshButton = bindInterfaceText(
+        el("button", { id: "esj-history-refresh", type: "button", onclick: refreshHistory }),
+        "cache.action.refresh"
     );
-
+    const closeButton = bindInterfaceText(
+        el("button", { id: "esj-history-close", type: "button", onclick: close }),
+        "common.close"
+    );
     const filters = el("div", { className: "esj-history-filters" }, [scopeSelect, formatSelect, sourceSelect, summary]);
-    const closeButton = el(
-        "button",
-        {
-            id: "esj-history-close",
-            type: "button",
-            onclick: close
-        },
-        [t("common.close")]
-    );
     const actions = el("div", { className: "esj-footer esj-compact" }, [refreshButton, clearButton, closeButton]);
 
     // 筛选栏和底部操作固定，长记录列表在中间区域滚动
@@ -190,57 +164,15 @@ export function createDownloadHistoryPopup(): void {
     registerElementCleanup(popup, dispose);
     disposeActiveHistoryPopup = dispose;
 
-    // 语言切换重绘文字和记录行，保留当前列表滚动位置
-    function refreshLocaleText(): void {
-        const listScrollTop = listBox.scrollTop;
-        const headerLabel = header.querySelector("span");
-        if (headerLabel) {
-            headerLabel.textContent = t("history.title");
-        }
-        const optionKeys = new Map<string, Parameters<typeof t>[0]>([
-            ["all", "history.filter.allType"],
-            ["book", "history.filter.book"],
-            ["range", "history.filter.range"],
-            ["single", "history.filter.single"]
-        ]);
-        scopeSelect.querySelectorAll<HTMLOptionElement>("option").forEach((option) => {
-            const key = optionKeys.get(option.value);
-            if (key) {
-                option.textContent = t(key);
-            }
-        });
-        const allFormatOption = formatSelect.querySelector<HTMLOptionElement>('option[value="all"]');
-        if (allFormatOption) {
-            allFormatOption.textContent = t("history.filter.allFormat");
-        }
-        const sourceKeys = new Map<string, Parameters<typeof t>[0]>([
-            ["all", "history.filter.allSource"],
-            ["detail", "history.source.detail"],
-            ["forum", "history.source.forum"],
-            ["single", "history.source.single"]
-        ]);
-        sourceSelect.querySelectorAll<HTMLOptionElement>("option").forEach((option) => {
-            const key = sourceKeys.get(option.value);
-            if (key) {
-                option.textContent = t(key);
-            }
-        });
-        historyTable.refreshLocale();
-        clearButton.textContent = t("history.action.clearAll");
-        refreshButton.textContent = t("cache.action.refresh");
-        closeButton.textContent = t("common.close");
-        render();
-        listBox.scrollTop = listScrollTop;
-    }
-
-    function onLocaleChange(): void {
+    // 筛选项原地切换语言，只重绘表格和计数，保留列表滚动位置
+    disposeLocaleRefresh = subscribeInterfaceLocaleChange(() => {
         if (!popup.isConnected) {
             dispose();
             return;
         }
-        refreshLocaleText();
-    }
-
-    disposeLocaleRefresh = subscribeInterfaceLocaleChange(onLocaleChange);
+        const listScrollTop = listBox.scrollTop;
+        render();
+        listBox.scrollTop = listScrollTop;
+    });
     void refreshHistory();
 }

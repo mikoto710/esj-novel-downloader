@@ -64,6 +64,19 @@ export function getBookFontOptions(chapters: ExportSnapshot["chapters"]): BookFo
 }
 
 /**
+ * 按原任务快照统计正文插图，供格式窗口和下载记录共用
+ */
+export function getBookImageInfo({ chapters, exportContext }: ExportSnapshot) {
+    let successCount = 0;
+    let failureCount = 0;
+    for (const chapter of chapters) {
+        successCount += chapter.images?.length || 0;
+        failureCount += chapter.imageErrors || 0;
+    }
+    return { enabled: exportContext.imageEnabled, successCount, failureCount };
+}
+
+/**
  * 从原快照导出，按用户确认的章节和格式记录下载
  */
 export async function exportBook(
@@ -171,16 +184,6 @@ function recordBookExport(
     selection = data.exportContext.selection
 ): Promise<void> {
     const context = data.exportContext;
-    const imageSuccessCount = data.chapters.reduce((count, chapter) => count + (chapter.images?.length || 0), 0);
-    const imageFailureCount = data.chapters.reduce((count, chapter) => count + (chapter.imageErrors || 0), 0);
-    const imageInfo =
-        format === "txt"
-            ? undefined
-            : {
-                  enabled: context.imageEnabled,
-                  successCount: imageSuccessCount,
-                  failureCount: imageFailureCount
-              };
     return addDownloadHistory({
         bookId: context.bookId,
         bookName: context.rawBookName,
@@ -189,7 +192,7 @@ function recordBookExport(
         sourcePageType: context.sourcePageType,
         chapterSummary: { ...context.chapterSummary, totalCount: selection.selectedCount },
         selection,
-        ...(imageInfo === undefined ? {} : { imageInfo }),
+        ...(format === "txt" ? {} : { imageInfo: getBookImageInfo(data) }),
         pageUrl: context.pageUrl
     });
 }

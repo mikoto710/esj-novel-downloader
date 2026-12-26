@@ -35,7 +35,7 @@ export function confirmIncompleteChapters(
             );
         }
 
-        const header = createCommonHeader(t("download.missing.title"), () => finish("cancel"));
+        const header = createCommonHeader(el("span", {}, [t("download.missing.title")]), () => finish("cancel"));
         const warning = el("div", { className: "esj-notice esj-warning" }, [
             t("download.missing.message", { count: detection.missingTasks.length })
         ]);

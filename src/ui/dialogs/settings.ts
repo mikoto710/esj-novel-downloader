@@ -339,9 +339,8 @@ export function createSettingsPanel(): void {
         opener?.focus({ preventScroll: true });
     };
 
-    const header = createCommonHeader(`⚙️ ${t("settings.title")}`, closeAction);
-    const heading = header.querySelector("span")!;
-    heading.replaceChildren("⚙️ ", bindInterfaceText(el("span"), "settings.title"));
+    const heading = el("span", {}, ["⚙️ ", bindInterfaceText(el("span"), "settings.title")]);
+    const header = createCommonHeader(heading, closeAction);
     const installedVersion =
         typeof GM_info !== "undefined" && GM_info.script?.version?.trim()
             ? `v${GM_info.script.version.trim()}`

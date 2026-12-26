@@ -80,7 +80,7 @@ export function createDiagnosticPopup(): void {
     const close = () => {
         removeElement(popup);
     };
-    const header = createCommonHeader(t("diagnostics.title"), close);
+    const header = createCommonHeader("diagnostics.title", close);
     const retentionNotice = el("div", { className: "esj-diagnostic-retention" });
     const refreshRetentionNotice = () => {
         retentionNotice.textContent = t("diagnostics.retention", {
@@ -404,10 +404,6 @@ export function createDiagnosticPopup(): void {
         if (!popup.isConnected) {
             dispose();
             return;
-        }
-        const headerLabel = header.querySelector("span");
-        if (headerLabel) {
-            headerLabel.textContent = t("diagnostics.title");
         }
         refreshRetentionNotice();
         refreshButton.textContent = t("cache.action.refresh");

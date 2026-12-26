@@ -1,11 +1,16 @@
+import type { LocaleKey } from "../../locale/catalog";
 import { el, enableDrag, registerElementCleanup, removeElement } from "../dom";
-import { bindInterfaceAttribute } from "../locale";
+import { bindInterfaceAttribute, bindInterfaceText } from "../locale";
 import { acquirePageActionGroupLockForPopup } from "../page-action-lock";
 
 /**
- * 创建弹窗公共标题栏
+ * 文案键跟随界面语言切换，传入标题节点时由调用方决定如何更新
  */
-export function createCommonHeader(title: string, onClose: () => void, onMinimize?: () => void): HTMLElement {
+export function createCommonHeader(
+    title: LocaleKey | HTMLElement,
+    onClose: () => void,
+    onMinimize?: () => void
+): HTMLElement {
     function headerButton(key: "common.minimize" | "common.close", icon: string, onclick: () => void) {
         const button = el("button", { type: "button", onclick }, [icon]);
         bindInterfaceAttribute(button, "title", key);
@@ -18,7 +23,8 @@ export function createCommonHeader(title: string, onClose: () => void, onMinimiz
         actions.append(headerButton("common.minimize", "＿", onMinimize));
     }
     actions.append(headerButton("common.close", "✕", onClose));
-    return el("div", { className: "esj-common-header" }, [el("span", {}, [title]), actions]);
+    const heading = typeof title === "string" ? bindInterfaceText(el("span"), title) : title;
+    return el("div", { className: "esj-common-header" }, [heading, actions]);
 }
 
 /**
@@ -26,7 +32,7 @@ export function createCommonHeader(title: string, onClose: () => void, onMinimiz
  */
 export function mountPopup(popup: HTMLElement, onEscape: () => void): void {
     const header = popup.querySelector<HTMLElement>(".esj-common-header")!;
-    const title = header.querySelector("span")!;
+    const title = header.firstElementChild!;
     title.id ||= popup.id + "-title";
     popup.setAttribute("aria-labelledby", title.id);
     popup.classList.add("esj-window");
@@ -165,7 +171,7 @@ export function createConfirmationPopup(
             role: options.danger ? "alertdialog" : "dialog"
         },
         [
-            createCommonHeader(options.title, () => finish(false)),
+            createCommonHeader(el("span", {}, [options.title]), () => finish(false)),
             el("div", { className: "esj-body" }, options.body),
             el("div", { className: "esj-footer" }, [cancel, confirm])
         ]

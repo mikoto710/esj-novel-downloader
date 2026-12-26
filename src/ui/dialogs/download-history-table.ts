@@ -1,7 +1,7 @@
 import type { SourcePageType } from "../../content/model";
 import type { DownloadHistoryItem } from "../../storage/history";
 import { el } from "../dom";
-import { t } from "../locale";
+import { bindInterfaceText, t } from "../locale";
 import { formatSelectionSummary, isPartialSelectionSummary } from "../messages/selection";
 
 interface DownloadHistoryTable {
@@ -10,10 +10,6 @@ interface DownloadHistoryTable {
      * 只重建传入记录对应的表格正文，保留表头和列宽
      */
     render(items: readonly DownloadHistoryItem[]): void;
-    /**
-     * 原地更新列标题，记录行由调用方按当前筛选重新渲染
-     */
-    refreshLocale(): void;
     /**
      * 结束当前列拖拽并移除列宽调整监听
      */
@@ -221,7 +217,7 @@ function enableHistoryColumnResize(table: HTMLTableElement): () => void {
 }
 
 function createColumnHeader([key]: [Parameters<typeof t>[0], string], index: number): HTMLTableCellElement {
-    const children = [el("span", { className: "esj-history-column-label" }, [t(key)])];
+    const children = [bindInterfaceText(el("span", { className: "esj-history-column-label" }), key)];
     if (index < HISTORY_COLUMNS.length - 1) {
         children.push(
             el("span", {
@@ -265,14 +261,5 @@ export function createDownloadHistoryTable(onRemove: (id: string) => Promise<voi
         }
     }
 
-    function refreshLocale(): void {
-        tableHeader.querySelectorAll<HTMLElement>(".esj-history-column-label").forEach((label, index) => {
-            const key = HISTORY_COLUMNS[index]?.[0];
-            if (key) {
-                label.textContent = t(key);
-            }
-        });
-    }
-
-    return { element, render, refreshLocale, dispose: disposeColumnResize };
+    return { element, render, dispose: disposeColumnResize };
 }

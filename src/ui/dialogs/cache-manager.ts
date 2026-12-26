@@ -76,7 +76,7 @@ function showCacheConfirm(owner: HTMLElement, options: { title: string; message:
 function showCacheProtectionNotice(owner: HTMLElement, message: string): Promise<void> {
     return showDecisionDialog<void>({ dismissed: undefined, owner }, (finish) =>
         el("div", { id: "esj-cache-protection-notice" }, [
-            createCommonHeader(t("cache.protection.title"), () => finish()),
+            createCommonHeader(el("span", {}, [t("cache.protection.title")]), () => finish()),
             el("div", { className: "esj-body" }, [message]),
             el("div", { className: "esj-footer" }, [
                 el("button", { type: "button", onclick: () => finish() }, [t("common.close")])
@@ -121,7 +121,7 @@ export function createCacheManagerPopup(): void {
     // 卡片列表独立滚动，标题和整页清理操作固定在上下两端
     const listBox = el("div", { className: "esj-cache-list esj-body" });
     const footer = el("div", { className: "esj-footer esj-compact" });
-    const header = createCommonHeader(t("cache.title"), closeAction);
+    const header = createCommonHeader("cache.title", closeAction);
     const popup = el("div", { id: "esj-cache-manager" }, [header, listBox, footer]);
 
     // 应用层先筛出活动书籍，存储事务再复核写入任务；界面按清理结果反馈
@@ -207,10 +207,6 @@ export function createCacheManagerPopup(): void {
             return;
         }
         const listScrollTop = listBox.scrollTop;
-        const headerLabel = header.querySelector("span");
-        if (headerLabel) {
-            headerLabel.textContent = t("cache.title");
-        }
         void renderList().then(() => {
             listBox.scrollTop = listScrollTop;
         });

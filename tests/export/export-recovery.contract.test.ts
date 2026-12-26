@@ -4,7 +4,7 @@ import { IDBFactory } from "fake-indexeddb";
 import type { GlyphMatcher } from "../../src/content/model";
 import { createDownloadHarness } from "../support/download-harness";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createCachedData, createChapter, createDeferred, createDownloadTask } from "../support";
+import { createCachedData, createChapter, createChapterImage, createDeferred, createDownloadTask } from "../support";
 import { createMappedContent } from "../support/mapped-font-fixture";
 import { deleteTestDatabase } from "../support/resources";
 
@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
     buildBookHtml: vi.fn(),
     triggerDownload: vi.fn(),
     copyText: vi.fn(async (): Promise<void> => undefined),
-    addDownloadHistory: vi.fn(async (): Promise<void> => undefined),
+    addDownloadHistory: vi.fn<typeof import("../../src/storage/history").addDownloadHistory>(async () => undefined),
     log: vi.fn()
 }));
 
@@ -42,6 +42,42 @@ describe("full-book export recovery contracts", () => {
         await listBrowserDiagnosticSessions();
         await deleteTestDatabase("esj-novel-downloader-diagnostics");
     });
+
+    it.each([
+        { enabled: false, successCount: 0, failureCount: 0, status: undefined },
+        { enabled: true, successCount: 0, failureCount: 0, status: "未检测到图片" },
+        { enabled: true, successCount: 2, failureCount: 1, status: "2 / 3 张（失败 1 张" }
+    ])(
+        "keeps popup and history image counts with enabled=$enabled and $successCount successes",
+        async ({ status, ...imageInfo }) => {
+            const images = Array.from({ length: imageInfo.successCount }, (_, index) => createChapterImage(index));
+            const data = createCachedData({
+                chapters: [createChapter(0, { images }), createChapter(1, { imageErrors: imageInfo.failureCount })]
+            });
+            data.exportContext.imageEnabled = imageInfo.enabled;
+            const { state } = await prepareExportPopup(data);
+            const text = document.querySelector("#esj-format-image-status")?.textContent;
+            if (status) {
+                expect(text).toContain(status);
+            } else {
+                expect(text).toBeUndefined();
+            }
+
+            state.cachedData = createCachedData();
+            state.cachedData.exportContext.imageEnabled = !imageInfo.enabled;
+            for (const format of ["html", "epub"]) {
+                click("#esj-" + format);
+                await vi.waitFor(() =>
+                    expect(mocks.addDownloadHistory).toHaveBeenCalledWith(
+                        expect.objectContaining({ format, imageInfo })
+                    )
+                );
+            }
+            click("#esj-txt");
+            expect(mocks.addDownloadHistory).toHaveBeenLastCalledWith(expect.objectContaining({ format: "txt" }));
+            expect(mocks.addDownloadHistory.mock.lastCall?.[0]).not.toHaveProperty("imageInfo");
+        }
+    );
 
     it("retries EPUB generation without caching a failed result", async () => {
         const epubBlob = new Blob(["valid epub"], { type: "application/epub+zip" });
