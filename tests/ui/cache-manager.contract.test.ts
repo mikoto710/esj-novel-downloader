@@ -16,6 +16,32 @@ async function clickCacheAction(key: "cache.action.stopClear" | "cache.action.cl
     button.click();
 }
 
+it("keeps focus on refresh so Escape closes the cache manager after a successful retry", async () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    const manager = await import("../../src/app/cache-management");
+    const { createCacheManagerPopup } = await import("../../src/ui/dialogs/cache-manager");
+    const { fullCleanup } = await import("../../src/ui/dom");
+    vi.spyOn(manager, "listManagedCaches")
+        .mockResolvedValueOnce({ items: [], incomplete: true })
+        .mockResolvedValue({ items: [], incomplete: false });
+
+    try {
+        createCacheManagerPopup();
+        const popup = document.querySelector("#esj-cache-manager")!;
+        await vi.waitFor(() => expect(popup.querySelector('[role="status"]')).not.toBeNull());
+        const refresh = popup.querySelector<HTMLButtonElement>("#esj-cache-refresh")!;
+        refresh.focus();
+        refresh.click();
+        await vi.waitFor(() => expect(popup.querySelector('[role="status"]')).toBeNull());
+
+        expect(document.activeElement).toBe(refresh);
+        document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        expect(popup.isConnected).toBe(false);
+    } finally {
+        fullCleanup();
+    }
+});
+
 it("applies a stop confirmation only to the task displayed on the cache card", async () => {
     vi.resetModules();
     vi.stubGlobal("indexedDB", new IDBFactory());

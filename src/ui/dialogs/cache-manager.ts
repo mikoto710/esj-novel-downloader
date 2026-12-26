@@ -5,11 +5,12 @@ import {
     stopAndClearManagedCache
 } from "../../app/cache-management";
 import type { CacheClearScope, CacheListItem } from "../../app/cache-management";
+import type { LocaleKey } from "../../locale/catalog";
 import { subscribeCacheSync } from "../../storage/cache/sync";
 import { el, registerElementCleanup, removeElement } from "../dom";
 import { log } from "../../ui/log-view";
 import { showMessagePopup } from "./message";
-import { subscribeInterfaceLocaleChange, t } from "../locale";
+import { bindInterfaceText, subscribeInterfaceLocaleChange, t } from "../locale";
 import { createCommonHeader, createConfirmationPopup, mountPageWindow, showDecisionDialog } from "./common";
 
 let disposeActiveCacheManagerSynchronizer: (() => void) | null = null;
@@ -54,8 +55,8 @@ function createBadge(text: string, className = ""): HTMLElement {
     return el("span", { className: `esj-cache-badge ${className}`.trim() }, [text]);
 }
 
-function createClearButton(text: string, onclick: () => Promise<void>) {
-    return el("button", { type: "button", className: "esj-danger-outline", onclick }, [text]);
+function createClearButton(key: LocaleKey, onclick: () => Promise<void>) {
+    return bindInterfaceText(el("button", { type: "button", className: "esj-danger-outline", onclick }), key);
 }
 
 // 确认缓存清理操作，关闭视为取消
@@ -152,7 +153,7 @@ export function createCacheManagerPopup(): void {
         await renderList();
     }
 
-    // 重新读取合并后的缓存列表并重建操作区域
+    // 重新读取合并后的缓存列表
     async function renderList() {
         const { items, incomplete } = await listManagedCaches();
 
@@ -162,12 +163,17 @@ export function createCacheManagerPopup(): void {
         }
         listBox.replaceChildren();
 
-        // 列表为空时也允许重试清理未显示的旧缓存
-        footer.replaceChildren(
-            el("button", { id: "esj-cache-refresh", type: "button", onclick: renderList }, [t("cache.action.refresh")]),
-            createClearButton(t("cache.action.clearPersistent"), () => clearCaches(false)),
-            createClearButton(t("cache.action.clearAll"), () => clearCaches(true))
-        );
+        // 首次读取后开放操作，后续刷新保留按钮和键盘焦点
+        if (!footer.hasChildNodes()) {
+            footer.append(
+                bindInterfaceText(
+                    el("button", { id: "esj-cache-refresh", type: "button", onclick: renderList }),
+                    "cache.action.refresh"
+                ),
+                createClearButton("cache.action.clearPersistent", () => clearCaches(false)),
+                createClearButton("cache.action.clearAll", () => clearCaches(true))
+            );
+        }
 
         if (incomplete) {
             listBox.appendChild(
@@ -346,17 +352,17 @@ function createCacheItemActions(item: CacheListItem, popup: HTMLElement, rerende
     const actions = el("div", { className: "esj-cache-actions esj-compact" });
     const { activeTaskId } = item;
     if (activeTaskId) {
-        actions.appendChild(createClearButton(t("cache.action.stopClear"), () => stopAndClearItem(activeTaskId)));
+        actions.appendChild(createClearButton("cache.action.stopClear", () => stopAndClearItem(activeTaskId)));
     } else if (item.sources.includes("indexeddb")) {
-        actions.appendChild(createClearButton(t("cache.action.clearIndexedDb"), () => clearItem("indexeddb")));
+        actions.appendChild(createClearButton("cache.action.clearIndexedDb", () => clearItem("indexeddb")));
     }
 
     if (!activeTaskId && item.sources.includes("runtime")) {
-        actions.appendChild(createClearButton(t("cache.action.clearRuntime"), () => clearItem("runtime")));
+        actions.appendChild(createClearButton("cache.action.clearRuntime", () => clearItem("runtime")));
     }
 
     if (!activeTaskId && item.sources.length > 1) {
-        actions.appendChild(createClearButton(t("cache.action.clearItemAll"), () => clearItem("all")));
+        actions.appendChild(createClearButton("cache.action.clearItemAll", () => clearItem("all")));
     }
 
     return actions;
