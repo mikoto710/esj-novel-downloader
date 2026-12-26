@@ -157,6 +157,64 @@ describe("runtime cache ownership", () => {
         });
     });
 
+    it.each([
+        [2, 1, 1, 2],
+        [1, 3, 2, 3],
+        [2, 1, 4, 4]
+    ])(
+        "merges %i completed, %i in memory and %i persisted chapters",
+        async (completedCount, bookChapterCount, chapterCount, progressCount) => {
+            const meta = createCacheMeta({ rawBookName: "卷一:甲/乙?", totalChapters: 5, imageEnabled: true });
+            runtime.startRuntimeCacheSession(meta, "new-task", bookChapterCount);
+            runtime.updateRuntimeCacheSession({ completedCount }, "new-task");
+            mocks.listCaches.mockResolvedValue({
+                entries: [{ bookId: "100", writerTaskId: "new-task", chapterCount, meta }],
+                incomplete: false
+            });
+
+            const { items } = await manager.listManagedCaches();
+            expect(items).toMatchObject([
+                { bookName: meta.rawBookName, progressCount, runtimeChapterCount: bookChapterCount, imageEnabled: true }
+            ]);
+        }
+    );
+
+    it("keeps the remote lock and previous export when cache inventory is unavailable", async () => {
+        runtime.updateRuntimeCacheSession({ bookChapterCount: 3 }, "new-task");
+        mocks.listCaches.mockRejectedValue(new Error("cache unavailable"));
+        mocks.activeLocks.mockResolvedValue([createBookLock({ taskId: "remote" })]);
+
+        const { items, incomplete } = await manager.listManagedCaches();
+        expect(incomplete).toBe(true);
+        expect(items[0]).toMatchObject({
+            activeTaskId: "remote",
+            status: "downloading",
+            runtimeChapterCount: 1,
+            progressCount: 1,
+            hasExportData: true
+        });
+    });
+
+    it("uses the remote writer's inventory instead of stale progress when locks are unavailable", async () => {
+        runtime.updateRuntimeCacheSession({ bookChapterCount: 3 }, "new-task");
+        mocks.activeLocks.mockRejectedValue(new Error("lock unavailable"));
+        const meta = createCacheMeta({ rawBookName: "远程:书名", imageEnabled: true });
+        mocks.listCaches.mockResolvedValue({
+            entries: [{ bookId: "100", writerTaskId: "remote", chapterCount: 2, meta }],
+            incomplete: false
+        });
+
+        const { items, incomplete } = await manager.listManagedCaches();
+        expect(incomplete).toBe(true);
+        expect(items[0]).toMatchObject({
+            activeTaskId: null,
+            bookName: meta.rawBookName,
+            progressCount: 2,
+            runtimeChapterCount: 1,
+            imageEnabled: true
+        });
+    });
+
     it("lets the running core finalize ownership loss while retaining the previous export", async () => {
         const tasks = Array.from({ length: 3 }, (_, index) => createDownloadTask(index));
         const harness = createDownloadHarness(chapters);

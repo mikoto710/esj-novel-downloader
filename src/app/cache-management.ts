@@ -20,15 +20,12 @@ export type CacheSource = "indexeddb" | "runtime";
 export interface CacheListItem {
     bookId: string;
     bookName: string;
-    rawBookName?: string;
     author: string;
     pageUrl: string;
     totalChapters: number | null;
     // 管理进度合并处理数、缓存章节数或导出章节数，不能作为已落盘章节数
     progressCount: number;
-    persistentChapterCount: number;
     runtimeChapterCount: number;
-    runtimeCompletedCount: number;
     updatedAt: number;
     sourcePageType: SourcePageType;
     imageEnabled: boolean | null;
@@ -64,14 +61,11 @@ function createCacheListItem(bookId: string, entry?: PersistentCacheEntry): Cach
     return {
         bookId,
         bookName: entry?.meta?.rawBookName || entry?.meta?.bookName || `Book ${bookId}`,
-        ...(entry?.meta?.rawBookName ? { rawBookName: entry.meta.rawBookName } : {}),
         author: entry?.meta?.author || "-",
         pageUrl: entry?.meta?.pageUrl || "",
         totalChapters: entry?.totalChapters ?? null,
         progressCount: entry?.chapterCount ?? 0,
-        persistentChapterCount: entry?.chapterCount ?? 0,
         runtimeChapterCount: 0,
-        runtimeCompletedCount: 0,
         updatedAt: entry?.updatedAt ?? 0,
         sourcePageType: entry?.meta?.sourcePageType || "unknown",
         imageEnabled: entry?.meta?.imageEnabled ?? null,
@@ -103,7 +97,6 @@ export async function listManagedCaches(): Promise<{ items: CacheListItem[]; inc
     const persistentEntries = inventory.status === "fulfilled" ? inventory.value.entries : [];
     const activeLocks = locks.status === "fulfilled" ? locks.value : [];
     const result = new Map<string, CacheListItem>();
-    const persistentByBookId = new Map(persistentEntries.map((entry) => [entry.bookId, entry]));
     const activeLockByBookId = new Map(activeLocks.map((lock) => [lock.bookId, lock]));
 
     // 持久缓存作为列表基础数据
@@ -115,27 +108,22 @@ export async function listManagedCaches(): Promise<{ items: CacheListItem[]; inc
     const runtime = state.runtimeCacheSession;
     if (runtime) {
         const existing = result.get(runtime.bookId);
-        const persistentTaskId = persistentByBookId.get(runtime.bookId)?.writerTaskId;
+        const persistent = persistentEntries.find((entry) => entry.bookId === runtime.bookId);
         const activeTaskId = activeLockByBookId.get(runtime.bookId)?.taskId;
         const isCurrentRuntime =
-            (!persistentTaskId || persistentTaskId === runtime.taskId) &&
+            (!persistent?.writerTaskId || persistent.writerTaskId === runtime.taskId) &&
             (!activeTaskId || activeTaskId === runtime.taskId);
 
         if (isCurrentRuntime) {
-            const persistentChapterCount = existing?.persistentChapterCount || 0;
-            const progressCount = Math.max(runtime.completedCount, runtime.bookChapterCount, persistentChapterCount);
-
-            const rawBookName = runtime.rawBookName || existing?.rawBookName;
+            const persistentChapterCount = persistent?.chapterCount || 0;
             result.set(runtime.bookId, {
                 ...(existing || createCacheListItem(runtime.bookId)),
                 bookName: runtime.rawBookName || runtime.bookName || existing?.bookName || `Book ${runtime.bookId}`,
-                ...(rawBookName ? { rawBookName } : {}),
                 author: runtime.author || existing?.author || "-",
                 pageUrl: runtime.pageUrl || existing?.pageUrl || "",
                 totalChapters: runtime.totalChapters || existing?.totalChapters || null,
-                progressCount,
+                progressCount: Math.max(runtime.completedCount, runtime.bookChapterCount, persistentChapterCount),
                 runtimeChapterCount: runtime.bookChapterCount,
-                runtimeCompletedCount: runtime.completedCount,
                 updatedAt: Math.max(existing?.updatedAt || 0, runtime.updatedAt),
                 sourcePageType: runtime.sourcePageType || existing?.sourcePageType || "unknown",
                 imageEnabled: runtime.imageEnabled,
@@ -157,7 +145,6 @@ export async function listManagedCaches(): Promise<{ items: CacheListItem[]; inc
         result.set(context.bookId, {
             ...(existing || createCacheListItem(context.bookId)),
             bookName: existing?.bookName || context.rawBookName || data.metadata.title,
-            ...(context.rawBookName ? { rawBookName: context.rawBookName } : {}),
             author: existing?.author || data.metadata.author,
             pageUrl: existing?.pageUrl || context.pageUrl,
             totalChapters: existing?.totalChapters || context.selection.sourceTotalChapters,
