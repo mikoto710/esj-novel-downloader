@@ -110,16 +110,7 @@ export async function runDownload(
 
     // 字体、密码和缺章选择共享任务内唯一的决策队列
     const decisions = new UserDecisionGate();
-    const pipeline = createChapterPipeline(
-        ports,
-        chapters,
-        plan,
-        options.imageEnabled,
-        meta.pageUrl,
-        progress,
-        cache,
-        decisions
-    );
+    const pipeline = createChapterPipeline(ports, chapters, plan, options.imageEnabled, progress, cache, decisions);
 
     function checkActive(): void {
         if (failed) {

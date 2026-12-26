@@ -632,16 +632,38 @@ describe("runDownload characterization", () => {
         );
     });
 
-    it("honors cancellation after yielding during cache validation", async () => {
-        const tasks = Array.from({ length: 30 }, (_, index) => createDownloadTask(index));
-        const chapters = new Map(tasks.map((task) => [task.index, createChapter(task.index)]));
+    it("yields before the first cache hit and each remaining group of 25 hits", async () => {
+        const tasks = Array.from({ length: 101 }, (_, index) => createDownloadTask(index));
+        const chapters = new Map(Array.from({ length: 50 }, (_, i) => [2 * i + 1, createChapter(2 * i + 1)]));
         const harness = createHarness(chapters);
-        harness.dependencies.scheduler.sleepWithAbort = vi.fn(async () => {
-            harness.dependencies.cancellation.requestCancellation();
-        });
+        const normalize = vi.spyOn(harness.dependencies.chapterProcessor, "normalizeCached");
+        normalize.mockRejectedValueOnce(new MappingFontError("woff2-invalid", "woff2-signature-invalid"));
+        const yields: number[] = [];
+        harness.dependencies.scheduler.sleepWithAbort = async () => {
+            if (harness.ui.snapshots.at(-1)?.phase === "restoring-cache") {
+                yields.push(normalize.mock.calls.length);
+            }
+        };
 
         await harness.run(createOptions(tasks));
 
+        expect(yields).toEqual([0, 25]);
+        expect(normalize).toHaveBeenCalledTimes(50);
+        expect(harness.result?.status).toBe("ready");
+    });
+
+    it.each([0, 25])("honors cancellation at the yield after %i cache hits", async (count) => {
+        const tasks = Array.from({ length: 26 }, (_, index) => createDownloadTask(index));
+        const chapters = new Map(tasks.map((task) => [task.index, createChapter(task.index)]));
+        const harness = createHarness(chapters);
+        const normalize = vi.spyOn(harness.dependencies.chapterProcessor, "normalizeCached");
+        harness.dependencies.scheduler.sleepWithAbort = async () => {
+            if (normalize.mock.calls.length === count) harness.dependencies.cancellation.requestCancellation();
+        };
+
+        await harness.run(createOptions(tasks));
+
+        expect(normalize).toHaveBeenCalledTimes(count);
         expect(harness.fetcher.calls).toHaveLength(0);
         expect(harness.exportData).toBeNull();
         expect(harness.ui.snapshots).toContainEqual(expect.objectContaining({ phase: "cancelled" }));

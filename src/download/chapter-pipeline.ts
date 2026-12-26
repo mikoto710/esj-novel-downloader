@@ -42,7 +42,6 @@ export function createChapterPipeline(
     chapters: Map<number, Chapter>,
     plan: DownloadPlan,
     imageEnabled: boolean,
-    pageUrl: string,
     progress: DownloadProgress,
     cache: TaskCacheWriter,
     decisions: UserDecisionGate
@@ -129,44 +128,40 @@ export function createChapterPipeline(
      * 校验本次选择的缓存，失效章节留给抓取流程补齐
      */
     async function restoreCachedChapters(): Promise<boolean> {
-        const taskByIndex = new Map(plan.tasks.map((task) => [task.index, task]));
-        const entries = Array.from(chapters.entries())
-            .filter(([index]) => plan.indexes.has(index))
-            .sort(([left], [right]) => left - right);
+        const restoredTasks: DownloadTask[] = [];
         const changedEntries = new Map<number, Chapter>();
         let firstMappedTask: DownloadTask | null = null;
-        let invalidatedCount = 0;
+        let cacheHits = 0;
 
-        if (entries.length > 0) {
-            // 分片让出执行权，避免大量缓存校验阻塞界面
-            await ports.scheduler.sleepWithAbort(0, ports.workSignal);
-        }
+        for (const task of plan.tasks) {
+            const { index } = task;
+            if (!chapters.has(index)) {
+                continue;
+            }
 
-        for (const [entryIndex, [index, chapter]] of entries.entries()) {
+            // 每组命中开始校验前让出执行权，失效章也计入本组
+            if (cacheHits % CACHE_RESTORE_YIELD_INTERVAL === 0) {
+                await ports.scheduler.sleepWithAbort(0, ports.workSignal);
+            }
             if (ports.workSignal.aborted) {
                 return false;
             }
+            cacheHits++;
+            const chapter = chapters.get(index)!;
             try {
                 const normalized = await ports.chapterProcessor.normalizeCached(chapter, ports.workSignal);
-                if (normalized.kind === "mapped") {
-                    const task = taskByIndex.get(index) || {
-                        index,
-                        url: pageUrl,
-                        title: chapter.title
-                    };
-                    if (recordMappedChapter(task, normalized.chapter) && !firstMappedTask) {
-                        firstMappedTask = task;
-                    }
+                if (normalized.kind === "mapped" && recordMappedChapter(task, normalized.chapter)) {
+                    firstMappedTask ??= task;
                 }
                 if (normalized.changed) {
                     chapters.set(index, normalized.chapter);
                     changedEntries.set(index, normalized.chapter);
                 }
+                restoredTasks.push(task);
             } catch (error) {
                 if (error instanceof MappingFontError) {
                     // 只使当前章节失效，后续重新抓取
                     progress.invalidateChapter(index);
-                    invalidatedCount++;
                     ports.log({
                         code: "restored-mapping-font-invalid",
                         params: { title: chapter.title, detail: error.message }
@@ -175,17 +170,10 @@ export function createChapterPipeline(
                     throw error;
                 }
             }
-
-            if ((entryIndex + 1) % CACHE_RESTORE_YIELD_INTERVAL === 0 && entryIndex + 1 < entries.length) {
-                await ports.scheduler.sleepWithAbort(0, ports.workSignal);
-                if (ports.workSignal.aborted) {
-                    return false;
-                }
-            }
         }
 
-        const restoredTasks = plan.tasks.filter((task) => chapters.has(task.index));
-        if (entries.length > 0) {
+        if (cacheHits > 0) {
+            const invalidatedCount = cacheHits - restoredTasks.length;
             ports.log({
                 code: invalidatedCount > 0 ? "cache-restored-with-invalidated" : "cache-restored",
                 params: {
