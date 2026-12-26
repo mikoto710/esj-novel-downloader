@@ -10,8 +10,8 @@ import {
 } from "../support";
 import { useTemporaryIndexedDB } from "../support/resources";
 
-describe("pagehide download cache", () => {
-    it("commits buffered chapters before the next task acquires the book", async () => {
+describe("download cache on cancellation", () => {
+    it.each(["cancel", "pagehide"])("commits buffered chapters on %s for the next task", async (trigger) => {
         vi.resetModules();
         const disposeDatabase = useTemporaryIndexedDB();
         vi.stubGlobal("BroadcastChannel", undefined);
@@ -102,9 +102,14 @@ describe("pagehide download cache", () => {
             expect((await cache.previewBookCache(bookId, false, sources)).indexes).toEqual([]);
             expect(writeStarted.settled).toBe(false);
 
-            window.dispatchEvent(new Event("pagehide"));
+            if (trigger === "pagehide") {
+                window.dispatchEvent(new Event("pagehide"));
+            } else {
+                document.querySelector<HTMLButtonElement>("#esj-cancel")!.click();
+            }
             await vi.waitFor(() => expect(writeStarted.settled).toBe(true));
             expect(abortSecond).toHaveBeenCalledOnce();
+            expect(write.mock.calls[0][4]?.aborted).toBe(false);
             const competing = await locks.acquireBookDownloadLock(bookId, "forum");
             expect(competing.acquired).toBe(false);
             expect(competing.lock.taskId).toBe(current!.taskId);

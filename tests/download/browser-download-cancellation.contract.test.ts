@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CANCELLATION_CACHE_FLUSH_TIMEOUT_MS } from "../../src/download/cancellation-deadline";
 import { createDeferred, useFakeClock } from "../support";
 import { createProtectedChapterFixture } from "../support/fixtures";
 import {
@@ -138,7 +137,7 @@ describe("browser download cancellation contracts", () => {
         expect(result).toMatchObject({ status: "cancelled", outcome: "saved" });
     });
 
-    it.each(["write", "ownership", "close", "release"])("bounds a pending %s on cancellation", async (stage) => {
+    it.each(["write", "ownership", "close", "release", "discard"])("bounds %s from the first stop", async (stage) => {
         const clock = useFakeClock();
         const saveStarted = createDeferred<void>();
         const save = createDeferred<boolean>();
@@ -157,24 +156,33 @@ describe("browser download cancellation contracts", () => {
         if (stage === "close") {
             mocks.finishCache.mockImplementationOnce(() => close.promise);
         }
-        if (stage === "release") {
+        if (stage === "release" || stage === "discard") {
             mocks.release.mockImplementationOnce(() => release.promise);
         }
         const downloadPromise = runtime.runBookDownload(createBrowserDownloadOptions(createBrowserDownloadTasks(5)));
         await saveStarted.promise;
+        const firstStop = Date.now();
         runtime.abortActiveDownload();
         const elapsed = stage === "write" ? 0 : 1_000;
         if (elapsed > 0) {
-            // 收尾只剩首次取消期限内的时间
+            // 重复停止或升级丢弃都不能延长首次取消的十秒期限
             await clock.advanceBy(elapsed);
+            if (stage === "discard") {
+                runtime.abortActiveDownload("discard");
+            }
+            runtime.abortActiveDownload();
             save.resolve(true);
         }
 
         try {
             const finished = vi.fn();
             void downloadPromise.then(finished);
-            await clock.advanceBy(CANCELLATION_CACHE_FLUSH_TIMEOUT_MS - elapsed - 1);
+            await clock.advanceBy(10_000 - elapsed - 1);
+            expect(runtime.task.cancellation.requestedAt).toBe(firstStop);
             expect(finished).not.toHaveBeenCalled();
+            if (stage === "write") {
+                expect(writeAborted).not.toHaveBeenCalled();
+            }
             if (stage === "ownership") {
                 expect(mocks.ownsLock).toHaveBeenCalledOnce();
             }
@@ -184,12 +192,16 @@ describe("browser download cancellation contracts", () => {
             if (stage === "release") {
                 expect(mocks.release).toHaveBeenCalledOnce();
             }
+            if (stage === "discard") {
+                expect(writeAborted).toHaveBeenCalledOnce();
+                expect(mocks.release).toHaveBeenCalledWith(runtime.task.lock, { cacheDiscarded: true });
+            }
             await clock.advanceBy(1);
             expect(finished).toHaveBeenCalledOnce();
             if (stage === "write") {
                 expect(writeAborted).toHaveBeenCalledOnce();
             }
-            expect(mocks.clearCache).not.toHaveBeenCalled();
+            expect(mocks.clearCache).toHaveBeenCalledTimes(stage === "discard" ? 1 : 0);
             expect(mocks.saveCache).toHaveBeenCalledOnce();
             expect(mocks.stopHeartbeat).toHaveBeenCalledOnce();
             expect(runtime.state.activeDownload).toBeNull();

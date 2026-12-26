@@ -34,7 +34,11 @@ import type {
 } from "../download/contracts";
 import type { ChapterSelection } from "../download/plan";
 import { createDownloadPlan, selectDownloadTasks } from "../download/plan";
-import { createCancellationDeadline, type CancellationDeadline } from "../download/cancellation-deadline";
+import {
+    createCancellationDeadline,
+    createDownloadCancellation,
+    type CancellationDeadline
+} from "../download/cancellation-deadline";
 import { runDownload } from "../download/run";
 import { BookPreflightError, type PreparedBook } from "../site/book";
 import { createChapterFetcher, parseChapterHtml, processParsedChapter } from "../site/chapter";
@@ -72,7 +76,6 @@ import {
 import { createChapterCacheSources, type ChapterCacheSources } from "../storage/cache/chapter-source";
 import { publishCacheSyncEvent } from "../storage/cache/sync";
 import { getChapterRequestMode, getConcurrency, getImageDownloadSetting } from "../storage/settings";
-import type { DownloadCancellationMode } from "../download/contracts";
 import type { SourcePageType } from "../content/model";
 import { createDownloadSelectionPopup } from "../ui/dialogs/download-selection";
 import { showMessagePopup } from "../ui/dialogs/message";
@@ -606,42 +609,6 @@ async function finalizeBookDownloadTask(
         recordFailure(error, "write", "lock-heartbeat");
     }
     return result;
-}
-
-// 创建任务独立的取消意图和网络信号，discard 只可升级
-function createDownloadCancellation(): DownloadCancellationPort {
-    const controller = new AbortController();
-    const listeners = new Set<(mode: DownloadCancellationMode) => void>();
-    let requestedAt: number | null = null;
-    let mode: DownloadCancellationMode = "flush";
-    return {
-        signal: controller.signal,
-        get mode() {
-            return mode;
-        },
-        get requestedAt() {
-            return requestedAt;
-        },
-        isCancellationRequested: () => requestedAt !== null,
-        requestCancellation(next = "flush") {
-            if (requestedAt !== null && (mode === "discard" || next !== "discard")) {
-                return;
-            }
-
-            // 先固定意图再中止网络；缓存 writer 使用独立信号完成有界保存
-            mode = next;
-            requestedAt ??= Date.now();
-            controller.abort();
-            listeners.forEach((listener) => listener(mode));
-        },
-        subscribeCancellation(listener) {
-            listeners.add(listener);
-            if (requestedAt !== null) {
-                listener(mode);
-            }
-            return () => listeners.delete(listener);
-        }
-    };
 }
 
 function scheduleDownloadCallback(delayMs: number, callback: () => void): () => void {
