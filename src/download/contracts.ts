@@ -393,7 +393,6 @@ export interface DownloadEventSink {
  * 异步等待和随机延迟接口
  */
 export interface DownloadSchedulerPort {
-    sleep(ms: number): Promise<void>;
     sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void>;
     randomDelay(minInclusive: number, maxInclusive: number): number;
     schedule(delayMs: number, callback: () => void): () => void;

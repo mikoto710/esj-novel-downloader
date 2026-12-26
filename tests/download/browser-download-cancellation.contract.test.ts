@@ -20,6 +20,19 @@ describe("browser download cancellation contracts", () => {
         runtime = await resetBrowserDownloadHarness();
     });
 
+    it("stops before another fetch when cancelled during retry backoff", async () => {
+        mocks.fetchWithTimeout.mockRejectedValue(new Error("network"));
+        mocks.sleepWithAbort.mockImplementationOnce(async (_ms, signal: AbortSignal) => {
+            runtime.abortActiveDownload();
+            expect(signal.aborted).toBe(true);
+        });
+
+        const result = await runtime.runBookDownload(createBrowserDownloadOptions(createBrowserDownloadTasks(1)));
+
+        expect(result.status).toBe("cancelled");
+        expect(mocks.fetchWithTimeout).toHaveBeenCalledOnce();
+    });
+
     it("does not request a claimed integrity retry when cancellation arrives before its fetch", async () => {
         const diagnostics = await import("../../src/diagnostics/runtime");
         const browserDiagnosticLog = diagnostics.browserDiagnosticLog;

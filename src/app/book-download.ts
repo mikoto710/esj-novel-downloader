@@ -7,7 +7,7 @@ import {
     startBrowserDiagnosticSession,
     updateBrowserDiagnosticSession
 } from "../diagnostics/runtime";
-import { sleep, sleepWithAbort } from "../browser/timing";
+import { sleepWithAbort } from "../browser/timing";
 import { normalizeChapterMappingFont } from "../content/mapping-font";
 import type { LocaleKey } from "../locale/catalog";
 import {
@@ -840,7 +840,6 @@ function createDownloadDependencies(task: BrowserDownloadTask): DownloadDependen
         lock,
         events: { emit: observeDownloadEvent },
         scheduler: {
-            sleep,
             sleepWithAbort,
             randomDelay: (minInclusive, maxInclusive) =>
                 Math.floor(Math.random() * (maxInclusive - minInclusive + 1)) + minInclusive,

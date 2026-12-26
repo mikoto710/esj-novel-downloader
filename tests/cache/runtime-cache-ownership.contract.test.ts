@@ -193,6 +193,16 @@ describe("runtime cache ownership", () => {
         expect(runtime.state.cachedData).toBe(previous);
     });
 
+    it("updates only progress fields and timestamps the current session locally", () => {
+        vi.spyOn(Date, "now").mockReturnValue(123);
+        const expected = { ...runtime.state.runtimeCacheSession, completedCount: 1, updatedAt: 123 };
+        const progress = { completedCount: 1, taskId: "other", bookId: "200", imageEnabled: true, updatedAt: 0 };
+
+        runtime.updateRuntimeCacheSession(progress, "new-task");
+
+        expect(runtime.state.runtimeCacheSession).toEqual(expected);
+    });
+
     it("ignores stale task progress and export publication", () => {
         runtime.activateDownload("100", "new-task", createDownloadHarness().dependencies.cancellation);
         runtime.updateRuntimeCacheSession({ completedCount: 10 }, "old-task");

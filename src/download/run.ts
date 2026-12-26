@@ -403,11 +403,11 @@ function reportFailure(
     return { status: "failed", failure };
 }
 
-type CoverPorts = Pick<DownloadDependencies, "coverCache" | "coverFetcher" | "cancellation" | "log">;
+type CoverPorts = Pick<DownloadDependencies, "coverCache" | "coverFetcher" | "log">;
 
 // 优先复用封面缓存，封面缺失不阻断正文导出
 async function prepareCover(
-    options: DownloadOptions,
+    options: Pick<DownloadOptions, "bookId" | "taskId" | "coverUrl">,
     ports: CoverPorts,
     signal: AbortSignal
 ): Promise<BookCover | null> {

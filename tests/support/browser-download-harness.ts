@@ -7,7 +7,6 @@ import { createSelectionPopupFake } from "./fakes";
 const hoistedBrowserDownloadMocks = vi.hoisted(() => ({
     log: vi.fn(),
     sleepWithAbort: vi.fn(),
-    sleep: vi.fn(),
     fetchWithTimeout: vi.fn(),
     fullCleanup: vi.fn(),
     createDownloadPopup: vi.fn(),
@@ -63,8 +62,7 @@ vi.mock("../../src/storage/cache/sync", () => ({
 }));
 vi.mock("../../src/ui/log-view", () => ({ log: hoistedBrowserDownloadMocks.log }));
 vi.mock("../../src/browser/timing", () => ({
-    sleepWithAbort: hoistedBrowserDownloadMocks.sleepWithAbort,
-    sleep: hoistedBrowserDownloadMocks.sleep
+    sleepWithAbort: hoistedBrowserDownloadMocks.sleepWithAbort
 }));
 vi.mock("../../src/browser/request", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../src/browser/request")>()),
@@ -187,7 +185,6 @@ export async function resetBrowserDownloadHarness(): Promise<BrowserDownloadRunt
 
     hoistedBrowserDownloadMocks.log.mockImplementation(() => undefined);
     hoistedBrowserDownloadMocks.sleepWithAbort.mockResolvedValue(undefined);
-    hoistedBrowserDownloadMocks.sleep.mockResolvedValue(undefined);
     hoistedBrowserDownloadMocks.fetchWithTimeout.mockResolvedValue({
         text: vi.fn().mockResolvedValue("<html></html>")
     });

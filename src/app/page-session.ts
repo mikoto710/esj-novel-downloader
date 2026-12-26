@@ -11,15 +11,18 @@ import { getActiveBookDownloadLock } from "../storage/book-lock";
  */
 export type CacheStatus = "downloading" | "cancelled" | "export-ready" | "persisted";
 
-/**
- * 当前页书籍任务的缓存摘要，不持有章节内容
- */
-export interface RuntimeCacheSession extends CacheMeta {
-    taskId: string;
+interface RuntimeCacheProgress {
     completedCount: number;
     bookChapterCount: number;
     status: CacheStatus;
     hasExportData: boolean;
+}
+
+/**
+ * 当前页书籍任务的缓存摘要，不持有章节内容
+ */
+export interface RuntimeCacheSession extends CacheMeta, RuntimeCacheProgress {
+    taskId: string;
 }
 
 /**
@@ -104,15 +107,19 @@ export function startRuntimeCacheSession(meta: CacheMeta, taskId: string, initia
 /**
  * 更新当前页会话缓存摘要
  */
-export function updateRuntimeCacheSession(progress: Partial<RuntimeCacheSession>, taskId: string): void {
-    if (!state.runtimeCacheSession || state.runtimeCacheSession.taskId !== taskId) {
+export function updateRuntimeCacheSession(progress: Partial<RuntimeCacheProgress>, taskId: string): void {
+    const session = state.runtimeCacheSession;
+    if (!session || session.taskId !== taskId) {
         return;
     }
 
     state.runtimeCacheSession = {
-        ...state.runtimeCacheSession,
-        ...progress,
-        updatedAt: progress.updatedAt ?? Date.now()
+        ...session,
+        completedCount: progress.completedCount ?? session.completedCount,
+        bookChapterCount: progress.bookChapterCount ?? session.bookChapterCount,
+        status: progress.status ?? session.status,
+        hasExportData: progress.hasExportData ?? session.hasExportData,
+        updatedAt: Date.now()
     };
 }
 

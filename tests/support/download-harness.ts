@@ -123,7 +123,6 @@ export function createDownloadHarness(chapters = new Map<number, Chapter>()) {
         },
         events,
         scheduler: {
-            sleep: async () => undefined,
             sleepWithAbort: async () => undefined,
             randomDelay: () => 0,
             schedule: () => () => undefined
