@@ -130,7 +130,8 @@ describe("browser diagnostic persistence", () => {
         ]);
     });
 
-    it("exports a completed diagnostic session with filtered book details", async () => {
+    it("exports the original book title and filters private download details", async () => {
+        const rawBookName = "卷一:甲/乙?";
         startBrowserDiagnosticSession({
             taskId: "task-1",
             bookId: "1737469479",
@@ -142,7 +143,8 @@ describe("browser diagnostic persistence", () => {
         updateBrowserDiagnosticSession({
             taskId: "task-1",
             bookId: "1737469479",
-            bookName: "Book title",
+            bookName: "卷一：甲- 乙？",
+            rawBookName,
             introTxt: "must not be stored",
             description: "must not be stored",
             tags: ["private"],
@@ -161,10 +163,11 @@ describe("browser diagnostic persistence", () => {
         }).json;
         expect(session.book).toEqual({
             bookId: "1737469479",
-            title: "Book title",
+            title: rawBookName,
             url: "https://www.esjzone.cc/detail/1737469479.html",
             sourcePageType: "detail"
         });
+        expect(session.task.totalChapters).toBe(1);
         expect(session.logs[0].message).toBe("正在下载章节");
         expect(JSON.parse(exported)).toEqual({ session });
         expect(exported).not.toContain("must not be stored");

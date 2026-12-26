@@ -120,11 +120,20 @@ export function recordBrowserPreflightDiagnosticFailure(
 }
 
 /**
- * 使用 options.taskId 更新书籍诊断会话，并将 browserDiagnosticLog 的默认归属切换到该任务
+ * 按原书名更新任务摘要，并将默认日志归属切换到该任务
  */
 export function updateBrowserDiagnosticSession(options: DownloadOptions): void {
-    currentTaskId = options.taskId;
-    observeDiagnosticWrite(manager.updateSession(options.taskId, options));
+    const { taskId, rawBookName, bookName, pageUrl, sourcePageType, tasks, selection } = options;
+    currentTaskId = taskId;
+    observeDiagnosticWrite(
+        manager.updateSession(taskId, {
+            bookName: rawBookName || bookName,
+            totalChapters: tasks.length,
+            ...(pageUrl && { pageUrl }),
+            ...(sourcePageType && { sourcePageType }),
+            ...(selection && { selection })
+        })
+    );
 }
 
 /**

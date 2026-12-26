@@ -769,7 +769,9 @@ export class DiagnosticManager {
      */
     updateSession(
         taskId: string,
-        options: Partial<Pick<DownloadOptions, "bookName" | "pageUrl" | "sourcePageType" | "tasks" | "selection">>
+        options: Partial<Pick<DownloadOptions, "bookName" | "pageUrl" | "sourcePageType" | "selection">> & {
+            totalChapters?: number;
+        }
     ): Promise<void> {
         return this.mutateSession(taskId, (session) => {
             if (options.bookName) {
@@ -781,8 +783,8 @@ export class DiagnosticManager {
             if (options.sourcePageType) {
                 session.book.sourcePageType = options.sourcePageType;
             }
-            if (options.tasks) {
-                session.task.totalChapters = options.tasks.length;
+            if (options.totalChapters !== undefined) {
+                session.task.totalChapters = options.totalChapters;
             }
             if (options.selection) {
                 session.selection = summarizeChapterSelection(options.selection);
