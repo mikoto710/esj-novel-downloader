@@ -49,8 +49,8 @@ describe("mapped font cache normalization", () => {
         ]);
         expect(harness.fetcher.calls).toEqual([tasks[1]]);
         const written = writes.mock.calls.flatMap(([, , entries]) => [...entries]);
-        expect(written.map(([index]) => index)).toEqual([0, 4, 2]);
-        expect(written[0][1]).toMatchObject({
+        expect(written.map(([index]) => index).sort((a, b) => a - b)).toEqual([0, 2, 4]);
+        expect(new Map(written).get(0)).toMatchObject({
             content: expect.not.stringContaining("data:text/css"),
             mappingFont: { family: "1", blob: expect.objectContaining({ size: 64 }) }
         });

@@ -117,7 +117,8 @@ describe("completed book results at cleanup", () => {
                 operation.mockRejectedValueOnce(new DOMException("storage unavailable", "InvalidStateError"));
             }
 
-            await runtime.start(options());
+            const rawBookName = "卷一:甲/乙?";
+            await runtime.start({ ...options(), bookName: "卷一：甲- 乙？", rawBookName });
 
             expect(runtime.state.cachedData?.chapters).toHaveLength(1);
             expect(mocks.showFormatChoice).toHaveBeenCalledOnce();
@@ -130,6 +131,7 @@ describe("completed book results at cleanup", () => {
             expect(runtime.state.activeDownload).toBeNull();
             expect((await listDiagnostics()).history[0]).toMatchObject({
                 taskId: runtime.task.lock.taskId,
+                book: { title: rawBookName },
                 result: "success",
                 task: { phase: "export-ready", completedChapters: 1 }
             });

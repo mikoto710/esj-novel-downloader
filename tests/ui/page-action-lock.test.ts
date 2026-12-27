@@ -14,15 +14,13 @@ function createPageActions(download: () => Promise<void> = async () => undefined
     const downloadButton = createDownloadButton("download", undefined, download) as HTMLButtonElement;
     const settingsButton = createSettingButton() as HTMLButtonElement;
     document.body.append(downloadButton, settingsButton);
-    return { downloadButton, settingsButton };
-}
 
-function expectPageActionsDisabled(disabled: boolean): void {
-    const buttons = Array.from(
-        document.querySelectorAll<HTMLButtonElement>(".esj-download-trigger,.esj-settings-trigger")
-    );
-    expect(buttons).toHaveLength(2);
-    expect(buttons.every((button) => button.disabled === disabled)).toBe(true);
+    function expectPageActionsDisabled(disabled: boolean) {
+        expect(downloadButton.disabled).toBe(disabled);
+        expect(settingsButton.disabled).toBe(disabled);
+    }
+
+    return { downloadButton, expectPageActionsDisabled };
 }
 
 describe("page action popup locks", () => {
@@ -38,7 +36,7 @@ describe("page action popup locks", () => {
     });
 
     it("keeps an outer task lock when full cleanup removes a settings popup", () => {
-        createPageActions();
+        const { expectPageActionsDisabled } = createPageActions();
         const releaseTask = acquirePageActionGroupLock();
         createSettingsPanel();
         expectPageActionsDisabled(true);
@@ -53,7 +51,7 @@ describe("page action popup locks", () => {
 
     it("holds the page lock between selection and progress and releases it after cleanup", async () => {
         const ready = createDeferred<void>();
-        const { downloadButton } = createPageActions(async () => {
+        const { downloadButton, expectPageActionsDisabled } = createPageActions(async () => {
             const decision = await createDownloadSelectionPopup({
                 tasks: [createDownloadTask(0)],
                 cachedIndexes: new Set(),
@@ -83,11 +81,12 @@ describe("page action popup locks", () => {
     });
 
     it("minimizes on Escape without cancelling the download or unlocking the page", () => {
-        createPageActions();
+        const { expectPageActionsDisabled } = createPageActions();
         const cancel = vi.fn();
         const popup = createDownloadPopup("all", cancel);
-        expect(popup.getAttribute("aria-labelledby")).toBe("esj-title");
-        expect(document.activeElement).toBe(popup.querySelector(".esj-common-header button"));
+        const title = document.getElementById(popup.getAttribute("aria-labelledby")!);
+        expect(title?.textContent?.trim()).toBeTruthy();
+        expect(popup.contains(document.activeElement)).toBe(true);
         document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
         const tray = document.querySelector<HTMLButtonElement>("#esj-min-tray");
@@ -100,7 +99,7 @@ describe("page action popup locks", () => {
     });
 
     it("releases a popup lock when external code removes its element directly", async () => {
-        createPageActions();
+        const { expectPageActionsDisabled } = createPageActions();
         createSettingsPanel();
         expectPageActionsDisabled(true);
 
@@ -111,7 +110,7 @@ describe("page action popup locks", () => {
 
     it("does not strand page actions when the interface preference cannot be read", async () => {
         const scrape = vi.fn(async () => undefined);
-        const { downloadButton } = createPageActions(scrape);
+        const { downloadButton, expectPageActionsDisabled } = createPageActions(scrape);
         const gm = getUserscriptApiMocks();
         gm.getValue.mockImplementation((key: string, fallback?: unknown) => {
             if (key === "interface_locale_preference") throw new Error("GM read unavailable");

@@ -33,7 +33,9 @@ describe("single-page mapped font UI", () => {
             expect(html.getAttribute("aria-disabled")).toBe("false");
             expect(txt.getAttribute("aria-label")).toContain("TXT");
             expect(html.getAttribute("aria-label")).toContain("HTML");
-            expect(document.getElementById(txt.getAttribute("aria-describedby")!)?.getAttribute("role")).toBe("status");
+            const explanation = document.getElementById(txt.getAttribute("aria-describedby")!);
+            expect(explanation?.getAttribute("role")).toBe("status");
+            expect(explanation?.textContent?.trim()).toBeTruthy();
         });
     });
 

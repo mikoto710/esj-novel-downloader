@@ -130,8 +130,8 @@ describe("browser diagnostic persistence", () => {
         ]);
     });
 
-    it("exports the original book title and filters private download details", async () => {
-        const rawBookName = "卷一:甲/乙?";
+    it("falls back to the book name and filters private download details when the original title is empty", async () => {
+        const bookName = "Fallback title";
         startBrowserDiagnosticSession({
             taskId: "task-1",
             bookId: "1737469479",
@@ -143,8 +143,8 @@ describe("browser diagnostic persistence", () => {
         updateBrowserDiagnosticSession({
             taskId: "task-1",
             bookId: "1737469479",
-            bookName: "卷一：甲- 乙？",
-            rawBookName,
+            bookName,
+            rawBookName: "",
             introTxt: "must not be stored",
             description: "must not be stored",
             tags: ["private"],
@@ -163,7 +163,7 @@ describe("browser diagnostic persistence", () => {
         }).json;
         expect(session.book).toEqual({
             bookId: "1737469479",
-            title: rawBookName,
+            title: bookName,
             url: "https://www.esjzone.cc/detail/1737469479.html",
             sourcePageType: "detail"
         });

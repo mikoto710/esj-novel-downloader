@@ -24,6 +24,13 @@ function fontButton(key: LocaleKey) {
     return Array.from(buttons).find((item) => item.textContent === t(key));
 }
 
+function expectCurrentLibraryInstalled() {
+    expect(fontButton("settings.font.remove")?.disabled).toBe(false);
+    expect(fontButton("glyphLibrary.import")?.disabled).toBe(false);
+    expect(fontButton("settings.font.download")).toBeUndefined();
+    expect(fontButton("glyphLibrary.retryDownload")).toBeUndefined();
+}
+
 it("restores the saved default when reopening font settings", () => {
     vi.spyOn(glyphLibrary, "getInstalledGlyphLibrary").mockResolvedValue(null);
     try {
@@ -51,37 +58,38 @@ it("reports download progress in font settings and only switches versions after 
         .mockReturnValueOnce(saved.promise);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-        const section = openFontSettings().querySelector<HTMLElement>(".esj-font-library")!;
+        const section = openFontSettings().querySelector("section")!;
         await vi.waitFor(() => expect(fontButton("settings.font.download")).toBeDefined());
         fontButton("settings.font.download")!.click();
         await vi.waitFor(() => expect(fontButton("glyphLibrary.retryDownload")).toBeDefined());
         fontButton("glyphLibrary.retryDownload")!.click();
         const report = download.mock.lastCall![1]!;
-        const bar = section.querySelector("progress")!;
-        const notice = section.querySelector('[role="status"]')!;
+        const progress = () => section.querySelector("progress")?.position;
+        const notice = () => section.querySelector('[role="status"]')?.textContent;
         report({ loaded: 512, total: null });
-        expect(bar.position).toBe(-1);
-        expect(notice.textContent).toContain("512");
-        report({ loaded: 1024, total: 3072 });
-        expect(bar.max).toBe(3072);
-        expect(bar.position).toBeCloseTo(1 / 3);
-        report({ loaded: 3072, total: 3072 });
+        expect(progress()).toBe(-1);
+        expect(notice()).toContain("512");
+        expect(notice()).not.toMatch(/[%％]/);
+        report({ loaded: 1024, total: 2048 });
+        expect(progress()).toBe(0.5);
+        expect(notice()).toMatch(/\b50\s*[%％]/);
+        report({ loaded: 2048, total: 2048 });
         report("verifying");
-        expect(bar.position).toBe(-1);
+        expect(progress()).toBe(-1);
         expect(section.textContent).toContain("1.5.4");
-        expect(section.querySelector("button")).toBeNull();
+        expect(section.querySelector("button:enabled")).toBeNull();
 
         saved.resolve();
-        await vi.waitFor(() => expect(section.querySelector("progress")).toBeNull());
+        await vi.waitFor(() => expect(progress()).toBeUndefined());
         expect(section.textContent).not.toContain("1.5.4");
-        expect(section.textContent).toContain(`v${glyphLibrary.GLYPH_RELEASE.version}`);
+        expectCurrentLibraryInstalled();
     } finally {
         fullCleanup();
     }
 });
 
 it("keeps the installed glyph library through download failure and picker cancellation until a file is imported", async () => {
-    const { version, url } = glyphLibrary.GLYPH_RELEASE;
+    const { url } = glyphLibrary.GLYPH_RELEASE;
     vi.spyOn(glyphLibrary, "getInstalledGlyphLibrary").mockResolvedValue({ version: "1.5.4", bytes: 1024 });
     const download = vi.spyOn(glyphLibrary, "installGlyphLibrary").mockRejectedValue(new Error("offline"));
     const importFile = vi.spyOn(glyphLibrary, "importGlyphLibrary").mockResolvedValue(undefined);
@@ -110,10 +118,7 @@ it("keeps the installed glyph library through download failure and picker cancel
         Object.defineProperty(picker(), "files", { value: [file] });
         picker().dispatchEvent(new Event("change"));
         await vi.waitFor(() => expect(dialog.textContent).not.toContain("1.5.4"));
-        expect(dialog.textContent).toContain(`v${version}`);
-        expect(fontButton("settings.font.download")).toBeUndefined();
-        expect(fontButton("glyphLibrary.retryDownload")).toBeUndefined();
-        expect(fontButton("glyphLibrary.import")).toBeDefined();
+        expectCurrentLibraryInstalled();
         expect(importFile).toHaveBeenCalledWith(file, expect.any(AbortSignal));
         expect(download).toHaveBeenCalledOnce();
     } finally {

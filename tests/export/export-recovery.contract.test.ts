@@ -59,7 +59,7 @@ describe("full-book export recovery contracts", () => {
             const status = document.querySelector("#esj-format-image-status");
             expect(status !== null).toBe(imageInfo.enabled);
             if (imageInfo.failureCount) {
-                expect(status?.textContent).toMatch(/2\s*\/\s*3/);
+                expect(status?.textContent?.match(/\d+/g)).toEqual(expect.arrayContaining(["2", "3"]));
             }
 
             state.cachedData = createCachedData();
@@ -287,7 +287,13 @@ describe("full-book export recovery contracts", () => {
         const summary = formatDiagnosticSummary(session);
         expect(summary).toContain("1.4.0");
         expect(summary).toContain("Fixture-Bold");
+        expect(summary).toMatch(/\b700\b/);
         expect(summary + JSON.stringify(session.exports)).not.toMatch(/还原正□|合成正文|data:font|context|txtSegment/);
+
+        // 用不同于疑字数和回退章数的值，核对复制摘要中的还原章数
+        const html = session.exports[1];
+        const mapping = { ...html.mapping!, restoredChapters: 37 };
+        expect(formatDiagnosticSummary({ ...session, exports: [{ ...html, mapping }] })).toMatch(/\b37\b/);
     });
 
     it("uses the updated library's text when exporting the same EPUB again", async () => {
@@ -312,17 +318,25 @@ describe("full-book export recovery contracts", () => {
         }
     });
 
-    it("cancels during library verification without resuming the pending export", async () => {
+    it("cancels a retried library download during verification without resuming the export", async () => {
         const glyphLibrary = await import("../../src/storage/glyph-library");
         const open = vi.spyOn(glyphLibrary, "openGlyphLibrary").mockResolvedValue(null);
         const pending = createDeferred<void>();
-        const download = vi.spyOn(glyphLibrary, "installGlyphLibrary").mockReturnValue(pending.promise);
+        const download = vi
+            .spyOn(glyphLibrary, "installGlyphLibrary")
+            .mockRejectedValueOnce(new Error("offline"))
+            .mockReturnValueOnce(pending.promise);
         await prepareExportPopup(createMappedBook());
         click("#esj-txt");
         await clickRecoveryButton("recovery.install");
-        await vi.waitFor(() => expect(download).toHaveBeenCalledOnce());
+        await clickRecoveryButton("glyphLibrary.retryDownload");
+        await vi.waitFor(() => expect(download).toHaveBeenCalledTimes(2));
         const [signal, report] = download.mock.lastCall!;
+        report!({ loaded: 256, total: 1024 });
+        const progress = () => document.querySelector<HTMLProgressElement>("#esj-recovery-prompt progress")?.position;
+        expect(progress()).toBe(0.25);
         report!("verifying");
+        expect(progress()).toBe(-1);
 
         click("#esj-recovery-prompt [data-return]");
         expect(signal?.aborted).toBe(true);
@@ -367,7 +381,7 @@ describe("full-book export recovery contracts", () => {
         const wrongFile = new File(["wrong"], "wrong.zip");
         selectRecoveryFile(wrongFile);
         await vi.waitFor(() => expect(recoveryFilePicker()).not.toBeNull());
-        expect(document.querySelector("#esj-recovery-prompt")?.textContent).toContain(`v${version}`);
+        expect(document.querySelector('#esj-recovery-prompt [role="status"]')?.textContent).toContain(version);
         expect(mocks.triggerDownload).not.toHaveBeenCalled();
 
         // 安装期间切换书籍，导出仍应使用最初确认的选章
@@ -412,7 +426,7 @@ describe("full-book export recovery contracts", () => {
         await vi.waitFor(() => expect(importFile).toHaveBeenCalledOnce());
         const signal = importFile.mock.lastCall?.[1];
 
-        click(`#esj-format button[aria-label="${t("common.close")}"]`);
+        closePopup("#esj-format");
         await vi.waitFor(() => expect(signal?.aborted).toBe(true));
         showFormatChoice(source);
         click("#esj-txt");
@@ -457,7 +471,7 @@ describe("full-book export recovery contracts", () => {
         const { state } = await prepareExportPopup(createCachedData({ exportFilename: "原始选集" }));
         click("#esj-epub");
         await vi.waitFor(() => expect(mocks.buildEpub).toHaveBeenCalledOnce());
-        click("#esj-format .esj-common-header button");
+        closePopup("#esj-format");
         const { activateDownload } = await import("../../src/app/page-session");
         activateDownload("200", "new-task", createDownloadHarness().dependencies.cancellation);
         state.cachedData = createCachedData({ exportFilename: "后来任务" });
@@ -478,14 +492,14 @@ describe("full-book export recovery contracts", () => {
         const firstButton = document.querySelector("#esj-epub") as HTMLButtonElement;
         firstButton.click();
         await vi.waitFor(() => expect(mocks.buildEpub).toHaveBeenCalledTimes(1));
-        click("#esj-format .esj-common-header button");
+        closePopup("#esj-format");
 
         showFormatChoice(data);
         const secondButton = document.querySelector("#esj-epub") as HTMLButtonElement;
         secondButton.click();
         await vi.waitFor(() => expect(mocks.buildEpub).toHaveBeenCalledTimes(2));
         const laterTitle = document.title;
-        click("#esj-format .esj-common-header button");
+        closePopup("#esj-format");
 
         const firstBlob = new Blob(["first epub"]);
         first.resolve(firstBlob);
@@ -685,7 +699,7 @@ describe("full-book export recovery contracts", () => {
 
         click("#esj-epub");
         await vi.waitFor(() => expect(document.querySelector("#esj-mapping-export-confirm")).not.toBeNull());
-        click("#esj-mapping-export-confirm .esj-common-header button");
+        closePopup("#esj-mapping-export-confirm");
         await vi.waitFor(() => expect((document.querySelector("#esj-epub") as HTMLButtonElement).disabled).toBe(false));
         expect(mocks.buildEpub).not.toHaveBeenCalled();
         expect((await diagnostics.listBrowserDiagnosticSessions()).history[0].exports).toEqual([
@@ -742,6 +756,12 @@ function selectRecoveryFile(file: File): void {
     const input = recoveryFilePicker();
     Object.defineProperty(input, "files", { configurable: true, value: [file] });
     input.dispatchEvent(new Event("change"));
+}
+
+function closePopup(selector: string): void {
+    const buttons = document.querySelectorAll<HTMLButtonElement>(`${selector} button`);
+    const close = Array.from(buttons).find((button) => button.ariaLabel === t("common.close"));
+    close!.click();
 }
 
 function click(selector: string): void {

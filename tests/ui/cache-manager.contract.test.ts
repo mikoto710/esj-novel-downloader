@@ -16,25 +16,33 @@ async function clickCacheAction(key: "cache.action.stopClear" | "cache.action.cl
     button.click();
 }
 
-it("keeps focus on refresh so Escape closes the cache manager after a successful retry", async () => {
+it("respects focus changes during refresh and lets Escape close the manager after a retry", async () => {
     vi.stubGlobal("BroadcastChannel", undefined);
     const manager = await import("../../src/app/cache-management");
     const { createCacheManagerPopup } = await import("../../src/ui/dialogs/cache-manager");
     const { fullCleanup } = await import("../../src/ui/dom");
     vi.spyOn(manager, "listManagedCaches")
+        .mockResolvedValueOnce({ items: [], incomplete: false })
         .mockResolvedValueOnce({ items: [], incomplete: true })
         .mockResolvedValue({ items: [], incomplete: false });
 
     try {
         createCacheManagerPopup();
         const popup = document.querySelector("#esj-cache-manager")!;
+        const refresh = () => popup.querySelector<HTMLButtonElement>("#esj-cache-refresh")!;
+        await vi.waitFor(() => expect(refresh()).not.toBeNull());
+        const other = popup.querySelector<HTMLButtonElement>("button:not(#esj-cache-refresh)")!;
+        refresh().focus();
+        refresh().click();
+        other.focus();
         await vi.waitFor(() => expect(popup.querySelector('[role="status"]')).not.toBeNull());
-        const refresh = popup.querySelector<HTMLButtonElement>("#esj-cache-refresh")!;
-        refresh.focus();
-        refresh.click();
+        expect(document.activeElement).toBe(other);
+
+        refresh().focus();
+        refresh().click();
         await vi.waitFor(() => expect(popup.querySelector('[role="status"]')).toBeNull());
 
-        expect(document.activeElement).toBe(refresh);
+        expect(document.activeElement).toBe(refresh());
         document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         expect(popup.isConnected).toBe(false);
     } finally {
